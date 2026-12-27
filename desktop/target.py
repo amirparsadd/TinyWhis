@@ -4,6 +4,7 @@ import os
 
 if os.name == "nt":
     import ctypes
+    import time
     from ctypes import wintypes as w
 
     import uiautomation as ui
@@ -17,7 +18,25 @@ if os.name == "nt":
             ui.ControlType.DocumentControl,
         ):
             return None
-        return (c.ProcessId, tuple(c.GetRuntimeId()))
+        pattern = c.GetTextPattern()
+        if not pattern:
+            return None
+        ranges = pattern.GetSelection()
+        if len(ranges) != 1:
+            return None
+        selection = ranges[0]
+        before = pattern.DocumentRange.Clone()
+        after = pattern.DocumentRange.Clone()
+        endpoint = ui.TextPatternRangeEndpoint
+        before.MoveEndpointByRange(endpoint.End, selection, endpoint.Start, 0)
+        after.MoveEndpointByRange(endpoint.Start, selection, endpoint.End, 0)
+        return (
+            c.ProcessId,
+            tuple(c.GetRuntimeId()),
+            before.GetText(),
+            selection.GetText(),
+            after.GetText(),
+        )
 
     def insert(target, text):
         if not target or target != focused():
@@ -54,9 +73,22 @@ if os.name == "nt":
         events = (Input * (2 * len(units)))(
             *(Input(1, Payload(key=Key(0, c, f, 0, 0))) for c in units for f in (4, 6))
         )
-        return ctypes.windll.user32.SendInput(
-            len(events), events, ctypes.sizeof(Input)
-        ) == len(events)
+        if target != focused():
+            return False
+        sent = ctypes.windll.user32.SendInput(len(events), events, ctypes.sizeof(Input))
+        if sent != len(events):
+            return False
+        expected = target[2] + text + target[4]
+        for _ in range(12):
+            time.sleep(0.025)
+            now = focused()
+            if not now or target[:2] != now[:2]:
+                return False
+            if "".join(now[2:]).replace("\r\n", "\n") == expected.replace(
+                "\r\n", "\n"
+            ) and now[2].endswith(text):
+                return True
+        return False
 else:
     import pyatspi as at
 

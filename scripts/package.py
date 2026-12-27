@@ -9,6 +9,10 @@ binary = "tinywhis.exe" if os.name == "nt" else "tinywhis"
 files = [Path("target/release") / binary, Path("design/tinywhis.svg")]
 files += list(Path("desktop").glob("*.py"))
 files += [
+    Path("src/packs.json"),
+    Path("desktop") / ("setup-windows.cmd" if os.name == "nt" else "setup-linux.sh"),
+]
+files += [
     Path(name)
     for name in (
         "README.md",

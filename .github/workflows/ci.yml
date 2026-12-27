@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [macos-latest, windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -58,6 +58,23 @@ jobs:
         run: test "$(uname -m)" = arm64 && codesign --verify --strict --deep build/TinyWhis.app && ditto -c -k --keepParent build/TinyWhis.app TinyWhis-macOS.zip
       - if: runner.os != 'macOS'
         run: cargo build --release --locked --all-features && python scripts/package.py
+      - name: Test extracted Windows client
+        if: runner.os == 'Windows'
+        timeout-minutes: 10
+        run: |
+          python -m zipfile -e TinyWhis-Windows.zip extracted
+          cd extracted
+          cmd.exe //c desktop\\setup-windows.cmd
+          .venv/Scripts/python.exe ../tests/desktop_smoke.py
+      - name: Test extracted Linux client
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        run: |
+          unzip -q TinyWhis-Linux.zip -d extracted
+          cd extracted
+          bash desktop/setup-linux.sh
+          sudo apt-get install -y xvfb xauth dbus-x11
+          xvfb-run -a dbus-run-session -- .venv/bin/python ../tests/desktop_smoke.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: TinyWhis-${{ runner.os }}
@@ -66,9 +83,11 @@ jobs:
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [checks, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -77,6 +96,9 @@ jobs:
         with:
           path: source
           persist-credentials: false
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'TinyWhis-*.zip'
       - run: |
           set -euo pipefail
           for os in macOS Windows Linux; do unzip -tq "TinyWhis-$os.zip"; done

@@ -5,14 +5,19 @@ import locale
 import os
 import subprocess
 import tempfile
+import time
 from array import array
 from pathlib import Path
 from queue import Full, Queue
-from threading import Thread
+from threading import Event, Thread
 
+import controls
+import numpy as np
 import sounddevice as sd
+import soxr
 import wx
 import wx.adv
+import wx.lib.scrolledpanel as scrolled
 import wx.svg
 from pynput import keyboard
 
@@ -31,19 +36,23 @@ if not words.exists():
 
 
 class Session:
-    def __init__(self, callback, ai):
+    def __init__(self, callback, ai, device=None, flags=()):
+        self.paused = False
+        rate = int(sd.query_devices(device, "input")["default_samplerate"])
+        self.resampler = soxr.ResampleStream(rate, 16000, 1, dtype="float32")
         self.callback = callback
         self.queue = Queue(100)
         self.stream = sd.RawInputStream(
-            samplerate=16000,
-            blocksize=640,
+            samplerate=rate,
+            device=device,
+            blocksize=rate // 25,
             channels=1,
             dtype="float32",
             callback=self.audio,
         )
         try:
             self.task = subprocess.Popen(
-                [engine, models, words] + (["--local-ollama"] if ai else []),
+                [engine, models, words, *flags] + (["--local-ollama"] if ai else []),
                 env=dict(os.environ, TINYWHIS_OLLAMA_MODEL=ai) if ai else None,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -62,6 +71,8 @@ class Session:
 
     def audio(self, data, frames, time, status):
         try:
+            if self.paused:
+                return
             if status:
                 raise Full
             self.queue.put_nowait(bytes(data))
@@ -74,8 +85,16 @@ class Session:
             with self.task.stdin as pipe:
                 for buf in iter(self.queue.get, None):
                     self.send(peak=max(map(abs, array("f", buf))))
+                    buf = self.resampler.resample_chunk(
+                        np.frombuffer(buf, dtype=np.float32)
+                    ).tobytes()
                     pipe.write(buf)
                     pipe.flush()
+                pipe.write(
+                    self.resampler.resample_chunk(
+                        np.empty(0, dtype=np.float32), last=True
+                    ).tobytes()
+                )
         except OSError:
             self.send(error="Decoder disconnected.")
 
@@ -112,6 +131,7 @@ class Tray(wx.adv.TaskBarIcon):
         mark = wx.svg.SVGimage.CreateFromFile(str(root / "design/tinywhis.svg"))
         icon = wx.Icon()
         icon.CopyFromBitmap(mark.ConvertToScaledBitmap(wx.Size(32, 32)))
+        self.idle = icon
         self.SetIcon(icon, "TinyWhis")
         self.Bind(wx.adv.EVT_TASKBAR_LEFT_UP, self.toggle)
 
@@ -147,13 +167,24 @@ class Window(wx.Frame):
 
     def __init__(self):
         super().__init__(None, title="TinyWhis")
-        self.panel = panel = wx.Panel(self)
+        self.panel = panel = scrolled.ScrolledPanel(self)
         self.labels = {}
         self.closed = False
         self.active_model = None
         self.installed = []
         self.notice = ""
         self.settings = wx.Config("TinyWhis")
+        self.hotkey = self.settings.Read("Hotkey", "F8")
+        self.device = self.settings.Read("Device", "")
+        self.spoken = self.settings.Read("Spoken", "")
+        self.active_model = self.settings.Read("Model", "") or None
+        self.show_monitor = self.settings.ReadBool("Monitor", True)
+        self.literal = False
+        self.pull = None
+        self.watchdog = None
+        self.preview = ""
+        self.destination = None
+        self.in_settings = False
         default_fa = (locale.getlocale()[0] or "").lower().startswith(("fa", "persian"))
         self.fa = self.settings.ReadBool("Persian", default_fa)
         self.busy = False
@@ -173,6 +204,8 @@ class Window(wx.Frame):
         self.language = add(wx.Choice(panel, choices=["English", "فارسی"]))
         self.language.Selection = int(self.fa)
         self.language.Bind(wx.EVT_CHOICE, self.translate)
+        button("Recording preferences", self.preferences)
+        self.record_button = button("Record for review", self.record)
         self.status = add(wx.StaticText(panel))
         self.meter = add(wx.Gauge(panel, range=100))
         self.text = add(wx.StaticText(panel, label="", size=(450, 60)))
@@ -180,17 +213,24 @@ class Window(wx.Frame):
         self.ai = add(wx.Choice(panel))
         self.ai.Bind(wx.EVT_CHOICE, self.select_model)
         self.refresh = button("Refresh Ollama models", lambda e: self.check_models())
+        self.abort = button("Cancel download", self.abort_pull)
+        self.abort.Hide()
         self.info = add(wx.StaticText(panel, size=(450, 48)))
         self.labels[add(wx.StaticText(panel))] = "Dictionary"
+        self.search = add(wx.SearchCtrl(panel))
+        self.search.Bind(wx.EVT_TEXT, self.filter_entries)
         self.entries = words.read_text(encoding="utf8").splitlines()
         self.list = add(
             wx.ListBox(panel, choices=[x.split("|")[0] for x in self.entries]), 1
         )
+        self.filter_entries()
         button("Add word", lambda e: self.edit(-1))
         button(
             "Edit selected word",
             lambda e: (
-                self.edit(self.list.Selection) if self.list.Selection >= 0 else None
+                self.edit(self.visible_rows[self.list.Selection])
+                if self.list.Selection >= 0
+                else None
             ),
         )
         button("Remove selected word", self.remove)
@@ -202,13 +242,93 @@ class Window(wx.Frame):
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(panel, 1, wx.EXPAND | wx.ALL, 12)
         self.translate()
-        self.SetSizerAndFit(outer)
+        self.SetSizer(outer)
+        panel.SetupScrolling(scroll_x=False)
+        self.SetSize(self.FromDIP((550, min(740, wx.GetDisplaySize().height - 90))))
+        self.monitor = controls.Monitor(self)
+        self.clock = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self.tick, self.clock)
         self.check_models()
         self.tray = Tray(self) if wx.adv.TaskBarIcon.IsAvailable() else None
         self.Bind(wx.EVT_CLOSE, self.close)
         self.Bind(wx.EVT_CHAR_HOOK, self.key)
-        self.timeout = wx.CallLater(300000, self.finish)
+        self.timeout = wx.CallLater(300000, self.expired)
         self.timeout.Stop()
+
+    def filter_entries(self, event=None):
+        needle = self.search.Value.casefold()
+        self.visible_rows = [
+            i for i, line in enumerate(self.entries) if needle in line.casefold()
+        ]
+        self.list.Set([self.entries[i].split("|")[0] for i in self.visible_rows])
+
+    def preferences(self, event):
+        if self.session:
+            return
+        self.in_settings = True
+        try:
+            with controls.AudioSettings(
+                self, engine, models, words.parent / "models"
+            ) as dialog:
+                try:
+                    dialog.ShowModal()
+                finally:
+                    dialog.stop()
+        finally:
+            self.in_settings = False
+        self.translate()
+
+    def record(self, event):
+        if self.recording:
+            self.finish()
+        elif not self.session:
+            self.start(True)
+
+    def pause(self):
+        if self.recording:
+            self.session.paused = not self.session.paused
+            self.tick()
+
+    def tick(self, event=None):
+        if not self.recording:
+            return
+        elapsed = int(time.monotonic() - self.started)
+        label = self.tr("Paused" if self.session.paused else "Listening…")
+        if elapsed >= 270:
+            label += f" · {max(0, 300 - elapsed)} s " + self.tr("remaining")
+        self.status.Label = f"{label} {elapsed // 60}:{elapsed % 60:02}"
+        self.monitor.state.Label = self.status.Label
+        if self.tray:
+            self.tray.SetIcon(
+                wx.ArtProvider.GetIcon(
+                    wx.ART_WARNING if elapsed >= 270 else wx.ART_INFORMATION,
+                    wx.ART_OTHER,
+                    (32, 32),
+                ),
+                self.status.Label,
+            )
+
+    def expired(self):
+        self.destination = None
+        self.finish()
+
+    def stalled(self):
+        if not self.session:
+            return
+        self.session.stop(True)
+        if self.preview:
+            self.recover(self.preview, self.tr("Decoder timed out. Check this draft."))
+        else:
+            self.reset(self.tr("Decoder timed out. Try again."))
+
+    def abort_pull(self, event):
+        if self.pull:
+            self.pull.set()
+        self.pull = None
+        self.abort.Hide()
+        self.busy = False
+        self.notice = ""
+        self.render_models()
 
     def tr(self, text):
         return FA.get(text, text) if self.fa else text
@@ -224,7 +344,9 @@ class Window(wx.Frame):
         for widget, label in self.labels.items():
             widget.Label = self.tr(label)
         if not self.session:
-            self.status.Label = self.tr("Hold F8 to dictate · Esc to cancel")
+            self.status.Label = self.tr("Hold F8 to dictate · Esc to cancel").replace(
+                "F8", self.hotkey
+            )
         self.render_models()
         self.panel.Layout()
 
@@ -248,6 +370,7 @@ class Window(wx.Frame):
         index = self.ai.Selection
         if index <= len(self.installed):
             self.active_model = self.installed[index - 1] if index > 0 else None
+            self.settings.Write("Model", self.active_model or "")
             self.notice = ""
             self.render_models()
             return
@@ -261,7 +384,6 @@ class Window(wx.Frame):
             )
             == wx.YES
         ):
-            self.active_model = None
             self.check_models(name)
         else:
             self.render_models()
@@ -275,23 +397,39 @@ class Window(wx.Frame):
         )
         self.render_models()
 
+        token = Event()
+        self.pull = token
+        self.abort.Show(bool(download))
+        self.panel.Layout()
+
+        def progress(percent):
+            if self.pull is token and not self.closed:
+                self.info.Label = f"{percent}%"
+
         def run():
             try:
                 if download:
-                    local_models.request(download)
+                    local_models.request(
+                        download, lambda pct: wx.CallAfter(progress, pct), token
+                    )
+                    if token.is_set():
+                        return
                 names = local_models.request()
             except Exception:
                 names = None
             if not self.closed:
-                wx.CallAfter(self.models_ready, names, download)
+                wx.CallAfter(self.models_ready, names, download, token)
 
         Thread(target=run, daemon=True).start()
 
-    def models_ready(self, names, download):
-        if self.closed:
+    def models_ready(self, names, download, token):
+        if self.closed or self.pull is not token:
             return
         self.busy = False
-        self.installed = names or []
+        self.pull = None
+        self.abort.Hide()
+        self.panel.Layout()
+        self.installed = names if names is not None else self.installed
         self.notice = ""
         if download and download not in self.installed:
             self.notice = (
@@ -303,6 +441,7 @@ class Window(wx.Frame):
             )
         elif download:
             self.active_model = download
+            self.settings.Write("Model", download)
         if self.active_model not in self.installed:
             self.active_model = None
         self.render_models()
@@ -322,22 +461,24 @@ class Window(wx.Frame):
             self.tray.RemoveIcon()
             self.tray.Destroy()
         self.closed = True
+        if self.pull:
+            self.pull.set()
         self.listener.stop()
         self.cancel()
         self.Destroy()
 
     def pressed(self, key):
-        if key == keyboard.Key.f8:
+        if key == getattr(keyboard.Key, self.hotkey.lower()):
             wx.CallAfter(self.start)
         elif key == keyboard.Key.esc:
             wx.CallAfter(self.cancel)
 
     def released(self, key):
-        if key == keyboard.Key.f8:
+        if key == getattr(keyboard.Key, self.hotkey.lower()):
             wx.CallAfter(self.finish)
 
     def remove(self, event):
-        i = self.list.Selection
+        i = self.visible_rows[self.list.Selection] if self.list.Selection >= 0 else -1
         if (
             i >= 0
             and wx.MessageBox(
@@ -391,7 +532,7 @@ class Window(wx.Frame):
                     return
                 os.replace(f.name, words)
                 self.entries = items
-                self.list.Set([x.split("|")[0] for x in items])
+                self.filter_entries()
                 self.status.Label = self.tr("Dictionary saved")
             finally:
                 Path(f.name).unlink(missing_ok=True)
@@ -404,16 +545,25 @@ class Window(wx.Frame):
             self.timeout.Stop()
 
             self.status.Label = self.tr("Finishing…")
+            self.clock.Stop()
+            self.monitor.state.Label = self.status.Label
             self.session.stop(False)
+            self.watchdog = wx.CallLater(45000, self.stalled)
 
-    def start(self):
-        if not self.session:
+    def start(self, review=False):
+        if not self.session and not self.closed and not self.in_settings:
             try:
-                self.destination = target.focused()
-                if not self.destination:
+                self.destination = None if review else target.focused()
+                if not self.destination and not review:
                     self.status.Label = self.tr("Focus an editable field first.")
                     return
-                self.session = Session(self.receive, self.active_model)
+                flags = ["--language", self.spoken] if self.spoken else []
+                if self.literal:
+                    flags.append("--verbatim")
+                self.session = Session(
+                    self.receive, self.active_model, self.device or None, flags
+                )
+                self.literal = False
             except Exception as err:
                 wx.MessageBox(
                     str(err), self.tr("Check microphone access and try again.")
@@ -422,6 +572,13 @@ class Window(wx.Frame):
             self.timeout.Start(300000)
             self.text.Label = ""
             self.recording = True
+            self.record_button.Label = self.tr("Finish")
+            self.preview = ""
+            self.started = time.monotonic()
+            self.clock.Start(1000)
+            self.tick()
+            if self.show_monitor:
+                self.monitor.ShowWithoutActivating()
 
             self.status.Label = self.tr("Listening…")
 
@@ -432,6 +589,16 @@ class Window(wx.Frame):
             self.reset(self.tr("Cancelled"))
 
     def reset(self, status):
+        if self.watchdog:
+            self.watchdog.Stop()
+        self.clock.Stop()
+        self.monitor.Hide()
+        self.monitor.preview.Clear()
+        self.preview = ""
+        self.destination = None
+        self.record_button.Label = self.tr("Record for review")
+        if self.tray and not self.closed:
+            self.tray.SetIcon(self.tray.idle, status)
         self.session = None
         self.recording = False
         self.timeout.Stop()
@@ -476,7 +643,6 @@ class Window(wx.Frame):
         if session is not self.session:
             return
         if "warning" in msg:
-            self.active_model = None
             self.notice = msg["warning"]
             self.render_models()
         elif "error" in msg:
@@ -485,13 +651,26 @@ class Window(wx.Frame):
         elif "peak" in msg:
             self.meter.Value = min(100, int(150 * msg["peak"] ** 0.5))
         elif "partial" in msg:
-            self.text.Label = msg["partial"][-75:]
+            self.preview = msg["partial"]
+            self.monitor.preview.ChangeValue(self.preview)
+            self.monitor.preview.ShowPosition(len(self.preview))
+            self.text.Label = self.preview[-75:]
         elif "final" in msg:
             self.text.Label = ""
             if not msg["final"]:
                 self.reset(self.tr("No speech detected"))
                 return
             try:
+                if msg.get("review") or not self.destination:
+                    self.recover(
+                        msg["final"],
+                        self.tr(
+                            "Check the spoken language."
+                            if msg.get("review")
+                            else "Review dictation"
+                        ),
+                    )
+                    return
                 inserted = target.insert(self.destination, msg["final"])
             except Exception as err:
                 self.recover(msg["final"], str(err))

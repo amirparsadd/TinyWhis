@@ -30,6 +30,7 @@ fn render(words: &[Word]) -> String {
 }
 #[derive(Default)]
 struct Transcript<'a> {
+    literal: bool,
     dict: Option<&'a Dictionary>,
     terminal: bool,
     revise_english: bool,
@@ -67,6 +68,12 @@ impl Transcript<'_> {
         let mut words = self.stable.clone();
         words.extend_from_slice(&self.draft);
         let mut preview = render(&words);
+        if self.literal {
+            if !preview.is_empty() {
+                println!("{}", json!({"partial":preview}));
+            }
+            return;
+        }
         if self.terminal {
             preview = format::terminal(&preview);
         } else if self.revise_english {
@@ -111,6 +118,14 @@ fn read_audio(input: &mut impl Read, buf: &mut Vec<f32>) -> io::Result<bool> {
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "--verify-pack") {
+        let [_, folder, name] = args.as_slice() else {
+            return Err("Expected folder and pack".into());
+        };
+        let path = PathBuf::from(folder).join(name);
+        packs::check(&path, folder.as_ref())?;
+        return Ok(());
+    }
     if args.first().is_some_and(|s| s == "--download") {
         let [_, dir, cache, code] = args.as_slice() else {
             return Err("Expected model paths and language".into());
@@ -121,12 +136,24 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         packs::resolve(dir.as_ref(), cache.as_ref(), file)?;
         return Ok(());
     }
-    let dictionary = if let Some(file) = args.get(1) {
+    let literal = args.iter().any(|a| a == "--verbatim");
+    let dictionary = if literal {
+        String::new()
+    } else if let Some(file) = args.get(1) {
         fs::read_to_string(file)?
     } else {
         String::new()
     };
-    let dict = Dictionary::parse(&dictionary)?;
+    let dict = Dictionary::parse(&dictionary).or_else(|e| {
+        if args.first().is_some_and(|s| s == "--check") {
+            return Err(e);
+        }
+        println!(
+            "{}",
+            json!({"warning":"Dictionary unavailable. Check your library."})
+        );
+        Dictionary::parse("")
+    })?;
     if args.first().is_some_and(|s| s == "--check") {
         return Ok(());
     }
@@ -170,7 +197,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "local-providers"))]
     let whisper = false;
     let terminal = args.iter().any(|a| a == "--terminal");
-    let cleanup = !args.iter().any(|a| a == "--verbatim");
+    let cleanup = !literal;
     let mut selected = fixed.map(|code| (code.clone(), 1.0));
     if whisper {
         while read_audio(&mut stdin, &mut audio)? {
@@ -182,6 +209,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .or_else(|| lid.detect(&audio, &installed))
             .or_else(|| Some(("und".to_string(), 0.0)));
     }
+    let mut skipped = 0usize;
     while selected.is_none() && read_audio(&mut stdin, &mut audio)? {
         if audio.len() % 12800 == 0 {
             let choice = lid.detect(&audio, &installed);
@@ -202,6 +230,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 model.set_threads(4);
                 if let Ok(mut decoder) = Session::new(&model, &code, Default::default()) {
                     let mut early = Transcript {
+                        literal,
                         dict: Some(&dict),
                         terminal,
                         revise_english: cleanup && code == "en",
@@ -214,7 +243,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     early.preview();
                 }
             } else if audio.len() >= 16000 * 30 {
-                audio.clear();
+                // Keep all possible speech. Only trim a leading stretch of digital silence.
+                let leading = audio.iter().take_while(|x| **x == 0.0).count();
+                let trim = leading.saturating_sub(16000) / 12800 * 12800;
+                if trim > 0 {
+                    skipped += trim;
+                    audio.drain(..trim);
+                } else if audio.len() == 16000 * 30 {
+                    println!(
+                        "{}",
+                        json!({"warning":"Choose a spoken language if detection stalls."})
+                    );
+                }
+                if skipped + audio.len() > 16000 * 301 {
+                    return Err("Language not detected. Choose a spoken language.".into());
+                }
             }
         }
     }
@@ -259,6 +302,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .into_iter()
             .find(|p| p.is_file())
             .ok_or("Language pack missing. Download it from Languages.")?;
+        packs::check(&path, &cache)?;
         let mut models = Models::load_file(path, &vad)?;
         models.set_threads(4);
         models.set_para_file(Some(&vad.with_file_name("tinypar.tpar")))?;
@@ -276,6 +320,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             session.set_context_phrases(&hints, 1.3);
         }
         let mut transcript = Transcript {
+            literal,
             dict: Some(&dict),
             terminal,
             revise_english: cleanup && lang == "en",
@@ -340,11 +385,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         (render(&transcript.stable), samples, packs[&lang].as_str())
     };
-    let cleaned = if cleanup {
-        text::clean(&raw, &lang, &dict)
-    } else {
-        raw.clone()
-    };
+    if literal {
+        println!(
+            "{}",
+            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":confidence<0.15})
+        );
+        return Ok(());
+    }
+    let cleaned = text::clean(&raw, &lang, &dict);
     let cleaned = if terminal {
         format::terminal(&raw)
     } else if cleanup && lang == "en" {
@@ -364,8 +412,16 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     {
         let path = PathBuf::from(file).with_file_name("snippets.json");
         if path.exists() {
-            let expansions: std::collections::BTreeMap<String, String> =
-                serde_json::from_slice(&fs::read(path)?)?;
+            let expansions: std::collections::BTreeMap<String, String> = fs::read(path)
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_else(|| {
+                    println!(
+                        "{}",
+                        json!({"warning":"Snippets unavailable. Check your library."})
+                    );
+                    Default::default()
+                });
             let spoken = result.trim().to_lowercase();
             let key = spoken.trim_end_matches(['.', '!', '?', '؟', '。']);
             let mut candidates = expansions.iter().filter(|(k, _)| {
@@ -405,7 +461,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "{}",
-        json!({"final":result,"raw":raw,"seconds":samples as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":confidence<0.15})
+        json!({"final":result,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":confidence<0.15})
     );
     Ok(())
 }

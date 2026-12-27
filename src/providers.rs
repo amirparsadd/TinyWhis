@@ -81,7 +81,7 @@ pub fn whisper(
             return Ok(String::new());
         }
         let cli = std::env::current_exe()?.with_file_name("whisper-cli");
-        let mut child = Command::new(cli)
+        let child = Command::new(cli)
             .arg("-m")
             .arg(weights)
             .args([
@@ -96,20 +96,8 @@ pub fn whisper(
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
-        let sent = child.stdin.take().unwrap().write_all(&wav(audio));
-        let result = child.wait_with_output()?;
-        if !result.status.success() {
-            return Err(io::Error::other(
-                "Whisper failed. Retry model setup in Settings.",
-            ));
-        }
-        sent?;
-        return Ok(String::from_utf8_lossy(&result.stdout)
-            .lines()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" "));
+        let limit = std::time::Duration::from_secs(30 + audio.len() as u64 / 8000);
+        return decode(child, wav(audio), limit);
     }
     let field = format!("model={model}");
     let endpoint = format!("http://127.0.0.1:{port}/v1/audio/transcriptions");
@@ -227,3 +215,55 @@ pub fn punctuate(text: &str) -> io::Result<String> {
 #[cfg(test)]
 #[path = "../tests/unit/providers.rs"]
 mod tests;
+
+fn decode(
+    mut child: std::process::Child,
+    bytes: Vec<u8>,
+    limit: std::time::Duration,
+) -> io::Result<String> {
+    use std::{
+        io::Read,
+        thread,
+        time::{Duration, Instant},
+    };
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let write = thread::spawn(move || input.write_all(&bytes));
+    let read = thread::spawn(move || {
+        let mut text = String::new();
+        output.read_to_string(&mut text)?;
+        Ok::<_, io::Error>(text)
+    });
+    let start = Instant::now();
+    loop {
+        if let Some(exit) = child.try_wait()? {
+            if !exit.success() {
+                return Err(io::Error::other(
+                    "Whisper failed. Retry model setup in Settings.",
+                ));
+            }
+            break;
+        }
+        if start.elapsed() >= limit {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                "Whisper timed out. Try a smaller model.",
+            ));
+        }
+        thread::sleep(Duration::from_millis(40));
+    }
+    write
+        .join()
+        .map_err(|_| io::Error::other("Whisper input failed"))??;
+    let text = read
+        .join()
+        .map_err(|_| io::Error::other("Whisper output failed"))??;
+    Ok(text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" "))
+}
