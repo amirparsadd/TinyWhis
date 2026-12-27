@@ -7,9 +7,10 @@ folder = Path("build/fixtures")
 folder.mkdir(exist_ok=True, parents=True)
 
 
-def speech(text):
+def speech(text, voice=None):
     source = folder / "speech.aiff"
-    subprocess.run(["say", "-o", source, text], check=True)
+    options = ["-v", voice] if voice else []
+    subprocess.run(["say", *options, "-o", source, text], check=True)
     return subprocess.check_output(
         [
             "ffmpeg",
@@ -37,3 +38,14 @@ def speech(text):
     + bytes(5 * 64000)
     + speech("package tomorrow morning.")
 )
+
+# This voice starts abruptly and previously lost the entire second clause.
+voices = subprocess.check_output(["say", "-v", "?"], text=True)
+onset = folder / "immediate.raw"
+onset.unlink(missing_ok=True)
+if any(line.startswith("Samantha ") for line in voices.splitlines()):
+    onset.write_bytes(
+        speech("Please deliver the", "Samantha")
+        + bytes(5 * 64000)
+        + speech("package tomorrow morning.", "Samantha")
+    )

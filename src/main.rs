@@ -282,9 +282,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             emoji_language: (cleanup && !terminal).then(|| lang.clone()),
             ..Default::default()
         };
+        // Fixed-language sessions bypass the language detector's initial read.
+        if fixed.is_some() {
+            read_audio(&mut stdin, &mut audio)?;
+        }
         let mut samples = audio.len();
         let mut retry = audio[..audio.len().min(16000 * 12)].to_vec();
         let mut pause = pause::Pause::default();
+        // Give the voice detector two 40 ms frames of baseline when speech
+        // starts immediately. Keep synthetic padding out of usage totals.
+        if cleanup && pause::Pause::audible(&audio[..audio.len().min(320)]) {
+            transcript.accept(session.push(&[0.0; 1280]), false);
+        }
         for frame in audio.chunks(320) {
             if cleanup && !pause.keep(frame) {
                 continue;

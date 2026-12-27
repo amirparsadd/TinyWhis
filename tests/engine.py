@@ -11,11 +11,11 @@ with tempfile.TemporaryDirectory() as tmp:
     words = Path(tmp) / "words.txt"
     words.write_text("")
 
-    def test(name, lang=None):
+    def test(name, lang=None, *flags):
         data = Path(f"build/fixtures/{name}.raw").read_bytes()
         start = time.perf_counter()
         output = subprocess.check_output(
-            [base / "engine", base / "models", words], input=data, timeout=210
+            [base / "engine", base / "models", words, *flags], input=data, timeout=210
         )
         rows = [json.loads(line) for line in output.splitlines()]
         last = rows[-1]
@@ -48,3 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not (Path(tmp) / "models").exists()
     assert "draft" in first.lower()
     assert "the package" in test("pause", "en").lower()
+    if Path("build/fixtures/immediate.raw").exists():
+        assert "the package tomorrow morning" in test("immediate", "en").lower()
+        fixed = test("immediate", "en", "--language", "en")
+        assert "the package tomorrow morning" in fixed.lower()

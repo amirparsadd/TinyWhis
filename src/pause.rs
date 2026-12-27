@@ -5,8 +5,12 @@ pub struct Pause {
     quiet: usize,
 }
 impl Pause {
+    pub fn audible(frame: &[f32]) -> bool {
+        frame.iter().any(|x| x.abs() > 0.0005)
+    }
+
     pub fn keep(&mut self, frame: &[f32]) -> bool {
-        if frame.iter().any(|x| x.abs() > 0.0005) {
+        if Self::audible(frame) {
             self.quiet = 0;
             return true;
         }
