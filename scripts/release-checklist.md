@@ -1,6 +1,6 @@
 # Release checklist
 
-Each version tag produces a preview. Verify each ZIP with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.3`, substituting the platform and tag under test. Compare SHA256SUMS too.
+Each version tag produces a preview. Verify each ZIP with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.4`, substituting the platform and tag under test. Compare SHA256SUMS too.
 
 For Developer ID releases, restrict the apple-release environment to protected version tags and require maintainer review. Set the environment secrets DEVELOPER_ID_P12 (base64), P12_PASSWORD, DEVELOPER_ID (certificate identity), NOTARY_KEY (p8 contents), NOTARY_KEY_ID and NOTARY_ISSUER. Enable the repository variable NOTARIZE only after provisioning. Update the preview signing disclosure for that tag.
 

@@ -9,12 +9,14 @@ for file in root.glob("*.swift"):
     keys.update(
         re.findall(
             r'(?:Text|TextField|Label|Toggle|Picker|Button|L|notice|fail|alert|accessibilityLabel)\("([^"\\]+)"(?=[,)])',
-            file.read_text(),
+            file.read_text(encoding="utf-8"),
         )
     )
 fa = set(
     re.findall(
-        r'^"(.+?)"\s*=', (root / "fa.lproj/Localizable.strings").read_text(), re.M
+        r'^"(.+?)"\s*=',
+        (root / "fa.lproj/Localizable.strings").read_text(encoding="utf-8"),
+        re.M,
     )
 )
 missing = keys - fa - {"English", "فارسی", "TinyWhis", "TinyASR", "Whisper", "Ollama"}
