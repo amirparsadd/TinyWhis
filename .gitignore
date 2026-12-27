@@ -1,0 +1,8 @@
+/target/
+/build/
+.DS_Store
+__pycache__/
+.venv/
+/vendor/upstream/
+/.ruff_cache/
+/TinyWhis-*.zip

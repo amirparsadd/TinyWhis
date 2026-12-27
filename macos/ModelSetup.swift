@@ -1,0 +1,195 @@
+import SwiftUI
+import CryptoKit
+
+struct WhisperWeights {
+  let name: String
+  let size: String
+  let sha: String
+  static let catalog = [
+    WhisperWeights(name:"base", size:"148 MB", sha:"60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"),
+    WhisperWeights(name:"tiny", size:"78 MB", sha:"be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"),
+    WhisperWeights(name:"small", size:"488 MB", sha:"1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"),
+    WhisperWeights(name:"large-v3-turbo-q5_0", size:"574 MB", sha:"394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2")
+  ]
+  var filename: String { "ggml-\(name).bin" }
+  var file: URL { ModelFiles.root.appendingPathComponent(filename) }
+}
+
+enum ModelFiles {
+  static let root = dictionary.deletingLastPathComponent().appendingPathComponent("Providers")
+  static func valid(_ file: URL, sha: String) async -> Bool {
+    guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+    return SHA256.hash(data: data).map { String(format:"%02x",$0) }.joined() == sha
+  }
+  static func download(_ url: String, to file: URL, sha: String) async throws {
+    let dir = file.deletingLastPathComponent()
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let (temp, response) = try await URLSession.shared.download(from: URL(string:url)!)
+    defer { try? FileManager.default.removeItem(at: temp) }
+    guard (response as? HTTPURLResponse)?.statusCode == 200,
+      await valid(temp, sha: sha) else { throw URLError(.cannotDecodeContentData) }
+    try Task.checkCancellation()
+    if FileManager.default.fileExists(atPath:file.path) {
+      _ = try FileManager.default.replaceItemAt(file, withItemAt: temp)
+    } else {
+      try FileManager.default.moveItem(at:temp, to:file)
+    }
+  }
+  static func installOllama() async throws -> URL {
+    let archive = root.appendingPathComponent(UUID().uuidString + ".tgz")
+    let dir = root.appendingPathComponent(UUID().uuidString)
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: archive); try? fm.removeItem(at: dir) }
+    try await download("https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-darwin.tgz",
+      to: archive, sha: "9398294c675959cbe0e01aa87682dc01efd36a38d307eaa7ce1ba4bae040ab3c")
+    try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+    let unpack = Process()
+    unpack.executableURL = URL(fileURLWithPath:"/usr/bin/tar")
+    unpack.arguments = ["-xzf",archive.path,"-C",dir.path]
+    try unpack.run()
+    unpack.waitUntilExit()
+    guard unpack.terminationStatus == 0, fm.isExecutableFile(atPath: dir.appendingPathComponent("ollama").path)
+    else { throw URLError(.cannotDecodeContentData) }
+    try Task.checkCancellation()
+    let destination = root.appendingPathComponent("Ollama")
+    try fm.moveItem(at: dir, to: destination)
+    return destination.appendingPathComponent("ollama")
+  }
+}
+
+@MainActor final class ModelSetup: ObservableObject {
+  static let speech = ModelSetup(true)
+  static let text = ModelSetup(false)
+  let speechProvider: Bool
+  let defaults: UserDefaults
+  let key: String
+  @Published var choice: String
+  @Published var message = ""
+  @Published var working = false
+  @Published var installed = [String]()
+  private var job: Task<Void,Never>?
+  private var server: Process?
+  private let session: URLSession
+  private let port: UInt16
+  init(_ speech: Bool, defaults: UserDefaults = .standard, port: UInt16 = 11434) {
+    self.port = port
+    self.defaults = defaults
+    speechProvider = speech
+    key = speech ? "whisper" : "ollama"
+    choice = defaults.string(forKey:key+"Choice") ?? (defaults.bool(forKey:key+"Enabled") ? "custom" : "")
+    let config = URLSessionConfiguration.ephemeral
+    config.connectionProxyDictionary = [:]
+    session = URLSession(configuration:config, delegate:LocalOnly(), delegateQueue:nil)
+  }
+  func restore() {
+    if !choice.isEmpty && choice != "custom" { select(choice) }
+  }
+  func select(_ name: String) {
+    job?.cancel()
+    choice = name
+    defaults.set(name, forKey:key+"Choice")
+    defaults.set(name == "custom", forKey:key+"Enabled")
+    working = false
+    message = ""
+    guard !name.isEmpty, name != "custom" else { return }
+    working = true
+    message = "Checking installed models…"
+    job = Task {
+      do {
+        if speechProvider {
+          guard let weights = WhisperWeights.catalog.first(where: { $0.name == name }) else {
+            throw URLError(.unsupportedURL)
+          }
+          if !(await ModelFiles.valid(weights.file, sha: weights.sha)) {
+            try Task.checkCancellation()
+            message = "Downloading Whisper · " + weights.size
+            try await ModelFiles.download("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + weights.filename,
+              to:weights.file, sha:weights.sha)
+          }
+        } else {
+          try await prepareOllama(name)
+        }
+        try Task.checkCancellation()
+        defaults.set(true, forKey:key+"Enabled")
+        message = speechProvider ? "Ready · Transcribes when you stop." : "Ready · Punctuates locally."
+      } catch {
+        guard !Task.isCancelled else { return }
+        message = error.localizedDescription + " Using the built-in model."
+      }
+      working = false
+    }
+  }
+  private func request(_ path: String) -> URLRequest {
+    URLRequest(url:URL(string:"http://127.0.0.1:\(port)/api/" + path)!,timeoutInterval:3)
+  }
+  func discover() async throws {
+    let (data,reply) = try await session.data(for:request("tags"))
+    guard (reply as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+    let root = try JSONSerialization.jsonObject(with:data) as? [String:Any]
+    guard let models = root?["models"] as? [[String:Any]] else { throw URLError(.cannotParseResponse) }
+    installed = models.compactMap { model in
+      guard model["remote_host"] == nil, model["remote_model"] == nil,
+        let name = model["name"] as? String, !name.hasSuffix(":cloud"), !name.hasSuffix("-cloud")
+      else { return nil }
+      return name
+    }.sorted()
+  }
+  private func prepareOllama(_ name: String) async throws {
+    do { try await discover() } catch {
+      try Task.checkCancellation()
+      guard port == 11434 else { throw error }
+      if server?.isRunning != true {
+        let paths = ["/Applications/Ollama.app/Contents/Resources/ollama","/opt/homebrew/bin/ollama",
+          "/usr/local/bin/ollama",ModelFiles.root.appendingPathComponent("Ollama/ollama").path]
+        let executable: URL
+        if let path = paths.first(where: FileManager.default.isExecutableFile(atPath:)) {
+          executable = URL(fileURLWithPath:path)
+        } else {
+          message = "Downloading Ollama · 199 MB"
+          executable = try await ModelFiles.installOllama()
+        }
+        try Task.checkCancellation()
+        message = "Starting Ollama…"
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = ["serve"]
+        var env = ProcessInfo.processInfo.environment
+        env["OLLAMA_HOST"] = "127.0.0.1:11434"
+        env["OLLAMA_NO_CLOUD"] = "1"
+        process.environment = env
+        try process.run()
+        server = process
+      }
+      for _ in 0..<40 {
+        try await Task.sleep(for:.milliseconds(300))
+        if (try? await discover()) != nil { break }
+      }
+      try await discover()
+    }
+    try Task.checkCancellation()
+    if installed.contains(name) { return }
+    guard Self.models.contains(name) else { throw URLError(.fileDoesNotExist) }
+    message = "Downloading " + name + "…"
+    var pull = request("pull")
+    pull.httpMethod = "POST"
+    pull.timeoutInterval = 180
+    pull.setValue("application/json",forHTTPHeaderField:"Content-Type")
+    pull.httpBody = try JSONSerialization.data(withJSONObject:["model":name,"stream":true])
+    let (bytes,response) = try await session.bytes(for:pull)
+    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+    for try await line in bytes.lines {
+      try Task.checkCancellation()
+      guard let row = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String:Any] else { continue }
+      if let error = row["error"] as? String {
+        throw NSError(domain:"Ollama",code:1,userInfo:[NSLocalizedDescriptionKey:error])
+      }
+      if let total = row["total"] as? Double, total > 0, let done = row["completed"] as? Double {
+        message = "Downloading \(name) · \(Int(100 * done / total))%"
+      }
+    }
+    try await discover()
+    guard installed.contains(name) else { throw URLError(.cannotLoadFromNetwork) }
+  }
+  static let models = ["qwen3:0.6b","qwen3:1.7b","qwen3:4b"]
+  func stop() { job?.cancel(); if server?.isRunning == true { server?.terminate() } }
+}

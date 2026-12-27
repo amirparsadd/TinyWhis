@@ -1,0 +1,50 @@
+"""Integration with the packaged engine and generated fixtures on macOS."""
+
+import json
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+base = Path("build/TinyWhis.app/Contents/Resources")
+with tempfile.TemporaryDirectory() as tmp:
+    words = Path(tmp) / "words.txt"
+    words.write_text("")
+
+    def test(name, lang=None):
+        data = Path(f"build/fixtures/{name}.raw").read_bytes()
+        start = time.perf_counter()
+        output = subprocess.check_output(
+            [base / "engine", base / "models", words], input=data, timeout=210
+        )
+        rows = [json.loads(line) for line in output.splitlines()]
+        last = rows[-1]
+        print(
+            name,
+            round(time.perf_counter() - start, 2),
+            last.get("language"),
+            last["final"][-95:],
+            flush=True,
+        )
+        assert sum("final" in r for r in rows) == 1
+        if lang:
+            assert last["language"] == lang
+        return last["final"]
+
+    assert not test("silence")
+    first = test("question", "en")
+    (Path(tmp) / "snippets.json").write_text(
+        json.dumps({first.rstrip("?"): "Line one\n\nLine two"})
+    )
+    assert test("question", "en") == "Line one\n\nLine two"
+    # Missing packs never start a download, even for an explicit language.
+    unavailable = subprocess.run(
+        [base / "engine", base / "models", words, "--language", "es"],
+        input=b"",
+        capture_output=True,
+        timeout=10,
+    )
+    assert unavailable.returncode and b"not installed" in unavailable.stdout
+    assert not (Path(tmp) / "models").exists()
+    assert "draft" in first.lower()
+    assert "the package" in test("pause", "en").lower()

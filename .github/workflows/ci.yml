@@ -1,0 +1,64 @@
+name: TinyWhis
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install ruff==0.17.8
+      - run: ruff check desktop tests scripts vendor/fetch.py prepare.py
+      - run: ruff format --check desktop tests scripts vendor/fetch.py prepare.py
+      - run: cargo install cargo-audit --locked --quiet
+      - run: cargo audit
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
+      - run: python prepare.py
+      - if: runner.os == 'macOS'
+        run: command -v ffmpeg || brew install ffmpeg
+      - run: bash tests/run.sh
+      - if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent build/TinyWhis.app TinyWhis-macOS.zip
+      - if: runner.os != 'macOS'
+        run: cargo build --release --locked --all-features && python scripts/package.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: TinyWhis-${{ runner.os }}
+          path: TinyWhis-*.zip
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [checks, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          merge-multiple: true
+      - run: sha256sum TinyWhis-*.zip > SHA256SUMS && gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" --prerelease --generate-notes TinyWhis-*.zip SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}

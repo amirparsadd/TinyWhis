@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIconFile</key><string>TinyWhis.icns</string>
+<key>CFBundleName</key><string>TinyWhis</string>
+<key>CFBundleIdentifier</key><string>org.tinywhis.desktop</string>
+<key>CFBundleExecutable</key><string>TinyWhis</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.1.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>TinyWhis transcribes speech on this Mac while you dictate or test the microphone.</string>
+</dict></plist>
