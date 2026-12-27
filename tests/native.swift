@@ -1,6 +1,18 @@
 import SwiftUI
 import AVFoundation
 let cocoa = NSApplication.shared
+cocoa.setActivationPolicy(.prohibited)
+
+// Test presentation requests without putting any windows on the user's desktop.
+final class TestPanel: NSPanel {
+  var presented = false
+  override func orderFrontRegardless() { presented = true }
+  override func orderOut(_ sender: Any?) { presented = false }
+}
+final class TestWindow: NSWindow {
+  var simulatedVisibility = false
+  override var isVisible: Bool { simulatedVisibility }
+}
 let suite = UUID().uuidString
 let defaults = UserDefaults(suiteName: suite)!
 defer {
@@ -17,9 +29,10 @@ assert(Correction.extract("One.", "One. More words.") == nil)
 assert(Correction.extract("x@mail.com", "x@mall.com") == nil)
 let testApp = App()
 testApp.learning=true
-testApp.panel = SpeechPanel(
+let testPanel = TestPanel(
   contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
   defer: false)
+testApp.panel=testPanel
 testApp.panel.ignoresMouseEvents=true
 
 try saveWords("")
@@ -57,8 +70,9 @@ assert(!p.canBecomeKey && !p.canBecomeMain)
 print("Corrections, dictionary, placement, nonactivation and usage checks passed")
 
 // No missing target, empty result or decoder error may open Settings.
-testApp.window = NSWindow(
+let testWindow = TestWindow(
   contentRect: screen, styleMask: [.titled], backing: .buffered, defer: false)
+testApp.window=testWindow
 let dragIcon = AppDragIcon(frame: NSRect(x: 0, y: 0, width: 76, height: 76))
 dragIcon.image = NSApp.applicationIconImage
 let dragBoard = NSPasteboard.withUniqueName()
@@ -75,19 +89,19 @@ assert(statusMenu.items.first?.title == L("Show TinyWhis"))
 assert(statusMenu.items.last?.action == #selector(NSApplication.terminate(_:)))
 assert(statusMenu.items.last?.target === cocoa)
 assert(!testApp.applicationShouldTerminateAfterLastWindowClosed(cocoa))
-testApp.window.orderBack(nil)
+testWindow.simulatedVisibility=true
 testApp.menuNeedsUpdate(statusMenu)
 assert(statusMenu.items.first?.title == L("Hide TinyWhis"))
-testApp.window.orderOut(nil)
+testWindow.simulatedVisibility=false
 testApp.refreshAccess()
 assert(testApp.trusted == AXIsProcessTrusted())
 let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
 testApp.receive(["final": "Held for retry"])
 assert(testApp.result == "Held for retry")
-assert(!testApp.window.isVisible && testApp.panel.isVisible)
+assert(!testApp.window.isVisible && testPanel.presented && !testPanel.isVisible)
 testApp.receive(["error": "Device interrupted"])
 testApp.receive(["final": ""])
-assert(!testApp.window.isVisible && testApp.panel.isVisible)
+assert(!testApp.window.isVisible && testPanel.presented && !testPanel.isVisible)
 assert(NSWorkspace.shared.frontmostApplication?.processIdentifier == front)
 testApp.panel.orderOut(nil)
 testApp.result = ""
@@ -131,7 +145,7 @@ animated.frame = NSRect(x: 0, y: 0, width: 180, height: 32)
 let probe = SpeechPanel(contentRect: animated.frame, styleMask: [.nonactivatingPanel, .borderless],
   backing: .buffered, defer: false)
 probe.contentView = animated
-probe.orderFrontRegardless()
+assert(!probe.isVisible)
 func wavePixels() -> Data {
   let bitmap = animated.bitmapImageRepForCachingDisplay(in: animated.bounds)!
   animated.cacheDisplay(in: animated.bounds, to: bitmap)
@@ -143,7 +157,7 @@ let voiced = wavePixels()
 assert(flat != voiced)
 RunLoop.main.run(until: Date().addingTimeInterval(0.08))
 assert(wavePixels() != voiced)
-probe.orderOut(nil)
+assert(!probe.isVisible)
 testApp.busy = true
 testApp.listening = true
 testApp.receive(["peaks": [0.2,0.3], "partial": "first words"])
