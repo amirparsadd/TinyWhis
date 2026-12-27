@@ -28,14 +28,14 @@ The build signs the app locally without notarization. Keep the generated signing
 
 ### Windows and Linux X11
 
-Install wxPython, sounddevice and pynput in the Python environment that runs the client. Windows also needs uiautomation. Linux needs system pyatspi and PortAudio.
+From the extracted folder, run `desktop\setup-windows.cmd` with Python 3.12 on Windows or `bash desktop/setup-linux.sh` on Ubuntu. The scripts install the audio, accessibility and UI dependencies and print the launch command. Linux requires X11 and uses sudo to install system packages.
 
 ```sh
 cargo build --release --locked --all-features
 python3 desktop/app.py
 ```
 
-On Windows, use `python` if that is your Python 3 launcher. If you extracted a portable release, install the same runtime dependencies and run the last command from the extracted folder. The worker and models are included.
+On Windows, use `python` if that is your Python 3 launcher. If you extracted a portable release, use the launch command printed by setup. The worker and models are included.
 
 ## Dictate
 
@@ -78,3 +78,13 @@ For Rust tests alone, run `cargo test --locked --all-features`.
 ## License
 
 [GPL-3.0-or-later](LICENSE). See [distribution notices](NOTICE.md) for bundled models, libraries and data.
+
+## Recording and recovery
+
+On Mac, use Control–Option–L for a single literal recording, Control–Option–P to pause or resume and Control–Option–R to expand or collapse the preview. Esc closes an expanded preview first. The five-minute wall clock continues while paused. Choose Advanced to clear or disable usage totals and opt into spelling suggestions. In Settings, disable clipboard insertion or list application bundle IDs for literal dictation. Import replaces one library after confirmation. Restore backup reverses the last change.
+
+In Windows and Linux recording preferences, choose an input device, function key and spoken language. Record for review keeps the result out of the focused field.
+
+Automatic detection can flag an uncertain language or a short English/Persian switch for review. This is not a word accuracy score. For longer mixed recordings, dictate one language at a time.
+
+See the [verification and release checklist](scripts/release-checklist.md).

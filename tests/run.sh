@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+python3 tests/localization.py
 cargo fmt --check
 cargo clippy --locked --all-targets --all-features --no-deps -- -D warnings
 cargo test --locked --all-features

@@ -282,6 +282,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", json!({"language":lang}));
     #[cfg(feature = "local-providers")]
     let speech_settings;
+    let mut bilingual = false;
     let (raw, samples, model) = if whisper {
         #[cfg(feature = "local-providers")]
         {
@@ -383,12 +384,45 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             lang = code;
             confidence = score;
         }
-        (render(&transcript.stable), samples, packs[&lang].as_str())
+        let mut rendered = render(&transcript.stable);
+        if fixed.is_none()
+            && !terminal
+            && samples <= 16000 * 12
+            && matches!(lang.as_str(), "en" | "fa")
+            && let Some(split) = pause::boundary(&retry)
+            && let Some((first, a)) = lid.detect(&retry[..split], &bundled)
+            && let Some((second, b)) = lid.detect(&retry[split..], &bundled)
+            && first == lang
+            && second != first
+            && a >= 0.15
+            && b >= 0.15
+            && packs[&second] == *file
+        {
+            let clause = |code: &str, clip: &[f32]| -> Option<String> {
+                let mut decoder = Session::new(&models, code, Default::default()).ok()?;
+                let mut part = Transcript::default();
+                part.accept(decoder.push(&[0.0; 1280]), false);
+                for frame in clip.chunks(320) {
+                    part.accept(decoder.push(frame), false);
+                }
+                part.accept(decoder.finish(), false);
+                let text = render(&part.stable);
+                (!text.is_empty()).then_some(text)
+            };
+            if let (Some(left), Some(right)) = (
+                clause(&first, &retry[..split]),
+                clause(&second, &retry[split..]),
+            ) {
+                rendered = format!("{left} {right}");
+                bilingual = true;
+            }
+        }
+        (rendered, samples, packs[&lang].as_str())
     };
-    if literal {
+    if literal || bilingual {
         println!(
             "{}",
-            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":confidence<0.15})
+            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":bilingual || confidence<0.15})
         );
         return Ok(());
     }
@@ -461,7 +495,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "{}",
-        json!({"final":result,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":confidence<0.15})
+        json!({"final":result,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":bilingual || confidence<0.15})
     );
     Ok(())
 }

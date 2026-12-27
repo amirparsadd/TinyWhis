@@ -1,17 +1,27 @@
 import AVFoundation
 import Foundation
 
+#if NATIVE_TESTS
+let sandbox=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let resources=URL(fileURLWithPath:ProcessInfo.processInfo.environment["TINYWHIS_TEST_RESOURCES"]!)
+let dictionary=sandbox.appendingPathComponent("dictionary.txt")
+#else
 let resources = Bundle.main.resourceURL!
-let worker = resources.appendingPathComponent("engine")
 let dictionary = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
   .appendingPathComponent("TinyWhis/dictionary.txt")
 
+#endif
+let worker=resources.appendingPathComponent("engine")
 func saveWords(_ text: String) throws {
   let dir = dictionary.deletingLastPathComponent()
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
   let tmp = dir.appendingPathComponent(UUID().uuidString)
   defer { try? FileManager.default.removeItem(at: tmp) }
   try text.write(to: tmp, atomically: true, encoding: .utf8)
+  try validateWords(tmp)
+  try text.write(to: dictionary, atomically: true, encoding: .utf8)
+}
+func validateWords(_ tmp:URL) throws {
   let p = Process()
   let errors = Pipe()
   p.executableURL = worker
@@ -27,7 +37,6 @@ func saveWords(_ text: String) throws {
           decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
       ])
   }
-  try text.write(to: dictionary, atomically: true, encoding: .utf8)
 }
 
 final class Capture {
@@ -38,7 +47,7 @@ final class Capture {
   func emit(_ data: [String: Any]) {
     DispatchQueue.main.async { self.callback(data) }
   }
-  func start(voice: Bool, language: String, terminal: Bool, models: ModelSettings, meterOnly: Bool = false) throws {
+  func start(voice: Bool, language: String, terminal: Bool, models: ModelSettings, literal: Bool = false, meterOnly: Bool = false) throws {
     let node = audio.inputNode
     var leveler = MicrophoneLeveler()
     let source = node.outputFormat(forBus: 0)
@@ -50,7 +59,7 @@ final class Capture {
         domain: "Audio", code: 1,
         userInfo: [NSLocalizedDescriptionKey: "Check your microphone input."])
     }
-    if !meterOnly { try startWorker(models, terminal: terminal, language: language) }
+    if !meterOnly { try startWorker(models, terminal: terminal, language: language, literal:literal) }
     var peak: Float = 0
     var frames = 0
     node.installTap(onBus: 0, bufferSize: 2048, format: source) { [weak self] buf, _ in
@@ -107,13 +116,14 @@ final class Capture {
     tapped = true
     try audio.start()
   }
-  private func startWorker(_ models: ModelSettings, terminal: Bool, language: String) throws {
+  private func startWorker(_ models: ModelSettings, terminal: Bool, language: String, literal:Bool) throws {
     task.executableURL = worker
     task.arguments =
       [resources.appendingPathComponent("models").path, dictionary.path]
 
     task.environment = ProcessInfo.processInfo.environment.merging(models.environment) { _, value in value }
-    task.arguments! += try models.arguments(terminal: terminal)
+    task.arguments! += try models.arguments(terminal: terminal || literal)
+    if literal {task.arguments! += ["--verbatim"]}
     if terminal { task.arguments! += ["--terminal"] }
     if !language.isEmpty { task.arguments! += ["--language", language] }
     task.standardInput = input
@@ -144,7 +154,10 @@ final class Capture {
       tapped = false
       audio.stop()
     }
-    if cancel && task.isRunning { task.terminate() }
+    if cancel && task.isRunning {
+      let pid=task.processIdentifier
+      if getpgid(pid)==pid { kill(-pid,SIGTERM) } else { task.terminate() }
+    }
     queue.async { try? self.input.fileHandleForWriting.close() }
   }
 }

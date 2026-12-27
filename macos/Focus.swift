@@ -14,7 +14,7 @@ extension Target {
       return true
     default:
       let label = description.lowercased()
-      return label == "terminal" || label.contains("terminal input") || label.contains("terminal instance")
+      return ["ترمینال","پایانه","终端","ターミナル","терминал","terminal intégré","terminal integrado"].contains(where:label.contains) || label == "terminal" || label.contains("terminal input") || label.contains("terminal instance")
     }
   }
 
@@ -96,14 +96,15 @@ extension App {
     }
     let point = anchor.map { CGPoint(x: $0.midX, y: $0.midY) } ?? NSEvent.mouseLocation
     let screen = screens.first { $0.frame.contains(point) } ?? NSScreen.main ?? primary
-    panel.setContentSize(busy ? overlaySize.size : CGSize(width: 292, height: 84))
+    panel.ignoresMouseEvents = !expanded
+    panel.setContentSize(busy ? (expanded ? CGSize(width:480,height:280) : CGSize(width:overlaySize.width,height:overlaySize.height+20)) : CGSize(width: 292, height: 84))
     panel.setFrameOrigin(
       overlayOrigin(anchor: anchor, screen: screen.visibleFrame, size: panel.frame.size))
     panel.orderFrontRegardless()
   }
   func notice(_ message: String) {
     dismissSuggestion()
-    status = message
+    status = L(message)
     snippet = ""
     presentOverlay(for: target)
     noticeTimer = Timer.scheduledTimer(withTimeInterval: 3.5, repeats: false) { [weak self] _ in

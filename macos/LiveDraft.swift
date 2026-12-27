@@ -110,20 +110,22 @@ final class LiveDraft {
     }
   }
 
-  func discard(app: App) {
-    if pending { onIdle = { self.discard(app: app) }; return }
-    guard !written.isEmpty, let target = replacement(), target.isCurrent,
-      Target.selection(field.element) == target.range else { return }
+  func discard(app: App, completion: @escaping (Bool)->Void = { _ in }) {
+    if pending { onIdle = { self.discard(app: app,completion:completion) }; return }
+    if written.isEmpty { completion(!interrupted); return }
+    guard let target = replacement(), target.isCurrent,
+      Target.selection(field.element) == target.range else { completion(false); return }
     if !target.isElectron && AXUIElementSetAttributeValue(field.element,
-      kAXSelectedTextAttribute as CFString, "" as CFString) == .success { return }
+      kAXSelectedTextAttribute as CFString, "" as CFString) == .success { completion(field.count==initialCount); return }
     var pid: pid_t = 0
     guard AXUIElementGetPid(field.element, &pid) == .success, target.isCurrent,
       Target.selection(field.element) == target.range,
       let down = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: true),
-      let up = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: false) else { return }
+      let up = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: false) else { completion(false); return }
     down.flags = []
     up.flags = []
     down.postToPid(pid)
     up.postToPid(pid)
+    DispatchQueue.main.asyncAfter(deadline:.now()+0.2) {completion(self.field.count==self.initialCount)}
   }
 }

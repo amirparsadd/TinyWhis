@@ -58,6 +58,7 @@ struct ProviderSettings: View {
           fields($speechModel, $speechPort, speech:true, "Use a Whisper-compatible server on this Mac.")
         }
         Divider().padding(.horizontal, 16)
+        Text("Optional Ollama runtime up to 199 MB plus model. Qwen3 0.6B totals up to 722 MB. Allow 2 GB of disk space. Choose Built-in to skip.").font(.callout).foregroundStyle(.secondary).padding(.horizontal)
         row(text, "Text formatting", icon:"textformat", standard:"Built-in", alternative:"Ollama")
         if text.choice.isEmpty {
           HStack {
@@ -109,9 +110,9 @@ struct ProviderSettings: View {
           Text(setup.message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
           Spacer()
           if setup.working {
-            Button("Cancel") { setup.select("") }
-          } else if !setup.defaults.bool(forKey:setup.key+"Enabled") {
-            Button("Retry") { setup.select(setup.choice) }
+            Button("Cancel") { setup.cancel() }
+          } else if let failed = setup.failedChoice {
+            Button("Retry") { setup.select(failed) }
           }
         }
       }

@@ -34,5 +34,8 @@ for lang in ["en","fa"] {
  }
 }
 SWIFT
-swiftc *.swift -o Review.app/Contents/MacOS/review
+sources=()
+for f in ../../macos/*.swift; do if [[ "$f" != ../../macos/main.swift ]]; then sources+=("$f"); fi; done
+export TINYWHIS_TEST_RESOURCES="$PWD/../TinyWhis.app/Contents/Resources"
+swiftc -D NATIVE_TESTS "${sources[@]}" main.swift -o Review.app/Contents/MacOS/review
 Review.app/Contents/MacOS/review

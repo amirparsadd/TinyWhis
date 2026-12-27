@@ -11,10 +11,14 @@ final class PasteLease {
     self.board = board
     let original = board.changeCount
     var items = [NSPasteboardItem]()
-    for source in board.pasteboardItems ?? [] {
+    let sources=board.pasteboardItems ?? []
+    guard sources.count<=16 else {return nil}
+    var remaining=2*1024*1024
+    for source in sources {
       let copy = NSPasteboardItem()
       for type in source.types {
-        guard let data = source.data(forType: type), copy.setData(data, forType: type) else { return nil }
+        guard ![NSPasteboard.PasteboardType.tiff,.png,.pdf,.fileURL].contains(type), let data = source.data(forType: type),data.count<=remaining, copy.setData(data, forType: type) else { return nil }
+        remaining-=data.count
       }
       items.append(copy)
     }
@@ -101,15 +105,15 @@ extension App {
   func deliver(_ input: String, to field: Target, preview: Bool = false, completion: @escaping (Bool) -> Void) {
     guard !inserting, field.isCurrent else { completion(false); return }
     let terminal = field.isTerminal
-    let text = preview || terminal ? input : formattedInsertion(input,context:field.neighbors())
-    if terminal && (preview || text.contains(where: { $0.isNewline }) ||
+    let text = preview || terminal || literal ? input : formattedInsertion(input,context:field.neighbors())
+    if (terminal || literal) && (preview || text.contains(where: { $0.isNewline }) ||
       text.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })) {
       completion(false)
       return
     }
     let previous = field.count
     if field.isElectron {
-      guard let lease = field.paste(text) else { completion(false); return }
+      guard !UserDefaults.standard.bool(forKey:"noClipboard"),let lease = field.paste(text) else { completion(false); return }
       pendingPaste = lease
     } else if !field.insert(text) { completion(false); return }
     inserting = true

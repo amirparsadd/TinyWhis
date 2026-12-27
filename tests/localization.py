@@ -1,0 +1,21 @@
+"""Require Persian translations for static controls and notices."""
+
+import re
+from pathlib import Path
+
+root = Path("macos")
+keys = set()
+for file in root.glob("*.swift"):
+    keys.update(
+        re.findall(
+            r'(?:Text|TextField|Label|Toggle|Picker|Button|L|notice|fail|alert|accessibilityLabel)\("([^"\\]+)"(?=[,)])',
+            file.read_text(),
+        )
+    )
+fa = set(
+    re.findall(
+        r'^"(.+?)"\s*=', (root / "fa.lproj/Localizable.strings").read_text(), re.M
+    )
+)
+missing = keys - fa - {"English", "فارسی", "TinyWhis", "TinyASR", "Whisper", "Ollama"}
+assert not missing, sorted(missing)

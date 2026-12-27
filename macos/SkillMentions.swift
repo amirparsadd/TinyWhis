@@ -25,9 +25,7 @@ struct SkillMentions {
     let joined = words.joined()
     let matches = names.filter { $0.replacingOccurrences(of:"-",with:"") == joined }
     if matches.count == 1 { return matches.first }
-    // Frequent acoustic aliases are only considered after an explicit skill cue.
-    let aliases = ["dslop","deeslop","theslop","deslub","dslub","yslub"]
-    return names.contains("deslop") && aliases.contains(joined) ? "deslop" : nil
+    return nil
   }
 
   func expand(_ text: String) -> String {

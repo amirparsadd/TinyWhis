@@ -30,3 +30,17 @@ fn wav_header() {
     assert_eq!(b.len(), 50);
     assert_eq!(&b[36..44], b"data\x06\0\0\0");
 }
+
+#[test]
+#[cfg(unix)]
+fn stalled_decoder_is_reaped() {
+    use std::process::{Command, Stdio};
+    let child = Command::new("sleep")
+        .arg("20")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let err = decode(child, vec![], std::time::Duration::from_millis(100)).unwrap_err();
+    assert_eq!(err.kind(), io::ErrorKind::TimedOut);
+}

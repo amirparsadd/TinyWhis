@@ -1,51 +1,35 @@
-import Foundation
+import AppKit
 
 extension App {
   func loadLibrary() {
+    libraryErrors.removeAll()
     do {
       if !FileManager.default.fileExists(atPath: dictionary.path) { try saveWords("") }
       let lines = try String(contentsOf: dictionary, encoding: .utf8)
+      try validateWords(dictionary)
       entries = lines.split(whereSeparator: { $0.isNewline }).map { line in
         let parts = line.components(separatedBy: "|").map {
           $0.trimmingCharacters(in: .whitespaces)
         }
         return Entry(name: parts[0], content: parts.dropFirst().joined(separator: "\n"))
       }
-      if !UserDefaults.standard.bool(forKey: "seedTinyWhis") {
-        if !entries.contains(where: {
-          $0.name.lowercased() == "tinywhis"
-            || $0.content.lowercased().split(separator: "\n").contains("tinywhis")
-        }) {
-          try update(Entry(name: "TinyWhis"), snippet: false, remove: false)
-        }
-        UserDefaults.standard.set(true, forKey: "seedTinyWhis")
-      }
-      if !UserDefaults.standard.bool(forKey: "tinyWhisAliasesV1"),
-        var item = entries.first(where: { $0.name == "TinyWhis" }) {
-        let used = Set(entries.flatMap { [$0.name.lowercased()] + $0.content.lowercased().components(separatedBy: "\n") })
-        let variants = ["Tiny vis", "Tinnivis", "Tiny wiz", "Tiny whiz", "Tiny wis", "Tiny whis", "Tinyvis", "Tiny biz"]
-          .filter { !used.contains($0.lowercased()) }
-        if !variants.isEmpty {
-          item.content = ([item.content] + variants).filter { !$0.isEmpty }.joined(separator: "\n")
-          try update(item, snippet: false, remove: false)
-        }
-        UserDefaults.standard.set(true, forKey: "tinyWhisAliasesV1")
-      }
+    } catch { libraryErrors[false] = error.localizedDescription }
+    do {
+      snippets = []
       if FileManager.default.fileExists(atPath: snippetsURL.path) {
         let saved = try JSONDecoder().decode(
           [String: String].self, from: Data(contentsOf: snippetsURL))
         snippets = saved.map { Entry(name: $0.key, content: $0.value) }.sorted { $0.name < $1.name }
       }
     } catch {
-      libraryError = error.localizedDescription
-      status = libraryError
+      libraryErrors[true] = error.localizedDescription
     }
   }
   func update(_ entry: Entry, snippet: Bool, remove: Bool) throws {
     func problem(_ msg: String) -> NSError {
       NSError(domain: "Library", code: 1, userInfo: [NSLocalizedDescriptionKey: msg])
     }
-    guard libraryError.isEmpty else { throw problem(libraryError) }
+    if let problemText = libraryErrors[snippet] { throw problem(problemText) }
     var list = snippet ? snippets : entries
     list.removeAll { $0.id == entry.id }
     if !remove {
@@ -73,6 +57,13 @@ extension App {
       }
       list.append(Entry(name: name, content: content))
 
+    }
+    try persist(list, snippet)
+  }
+  func persist(_ list:[Entry],_ snippet:Bool) throws {
+    let url = snippet ? snippetsURL : dictionary
+    if FileManager.default.fileExists(atPath:url.path) {
+      try Data(contentsOf:url).write(to:url.appendingPathExtension("bak"),options:.atomic)
     }
     if snippet {
       let data = try JSONEncoder().encode(

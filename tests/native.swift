@@ -1,3 +1,5 @@
+import SwiftUI
+import AVFoundation
 let cocoa = NSApplication.shared
 let suite = UUID().uuidString
 let defaults = UserDefaults(suiteName: suite)!
@@ -14,23 +16,25 @@ assert(Correction.extract("Say yes.", "Say no.") == nil)
 assert(Correction.extract("One.", "One. More words.") == nil)
 assert(Correction.extract("x@mail.com", "x@mall.com") == nil)
 let testApp = App()
+testApp.learning=true
 testApp.panel = SpeechPanel(
   contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered,
   defer: false)
+testApp.panel.ignoresMouseEvents=true
 
 try saveWords("")
 assert(Correction.extract("Use Visper Flow.", "Use Wispr Flow.") != nil)
 assert(Correction.extract("Use Wisprflow.", "Use Wispr Flow.") != nil)
 testApp.suggest(edit)
-assert(testApp.suggestion == edit && !testApp.panel.ignoresMouseEvents)
+assert(testApp.suggestion == nil && testApp.pendingCorrections == [edit])
 testApp.ignoreCorrection(edit)
 assert(testApp.entries.isEmpty && testApp.panel.ignoresMouseEvents)
 testApp.suggest(edit)
-testApp.acceptSuggestion()
+testApp.acceptSuggestion(testApp.pendingCorrections.last!)
 assert(testApp.entries.first?.name == "NordWind")
 assert(try! String(contentsOf: dictionary, encoding: .utf8) == "NordWind")
 testApp.suggest(Correction(from: "Visper Flow", to: "Wispr Flow"))
-testApp.acceptSuggestion()
+testApp.acceptSuggestion(testApp.pendingCorrections.last!)
 assert(testApp.entries.contains { $0.name == "Wispr Flow" && $0.content == "Visper Flow" })
 let screen = CGRect(x: 0, y: 0, width: 900, height: 600)
 let size = CGSize(width: 384, height: 142)
@@ -198,7 +202,7 @@ assert(testApp.entries.contains { $0.name == "YC" && $0.content == "Why See" })
 assert(testApp.pendingCorrections.isEmpty)
 let names = SkillMentions(names: ["deslop", "continue-thread"])
 assert(names.expand("Use the dollar sign de slop skill.") == "Use the $deslop skill.")
-assert(names.expand("Use dollar signedy slub skill.") == "Use $deslop skill.")
+assert(names.expand("Use dollar signedy slub skill.") == "Use dollar signedy slub skill.")
 assert(names.expand("Dollar sign continue thread and dollar sign de slop.") == "$continue-thread and $deslop.")
 assert(names.expand("It costs five dollars.") == "It costs five dollars.")
 assert(names.expand("Dollar sign unknown.") == "Dollar sign unknown.")
@@ -236,7 +240,7 @@ for (left,right,input,expected) in [
   assert(InsertionContext(left:left,right:right).adjusted(input) == expected)
 }
 print("Smart insertion, mixed scripts and literal paths passed")
-for variant in ["D slop", "DE slop", "D. E. slop", "deslop", "de-slop", "dee slop"] {
+for variant in ["DE slop", "D. E. slop", "deslop", "de-slop"] {
   assert(names.expand("Run the \(variant) skill.") == "Run the $deslop skill.")
 }
 assert(names.expand("D slop is connected.") == "D slop is connected.")
@@ -255,3 +259,13 @@ do {
 }
 testApp.snippets = []
 print("Snippet trigger collision rejected")
+
+assert(names.expand("Run the D slop skill.") == "Run the D slop skill.")
+try Data([0xff]).write(to:snippetsURL)
+testApp.loadLibrary()
+assert(testApp.libraryErrors[true] != nil && testApp.libraryErrors[false] == nil)
+try testApp.update(Entry(name:"Independent"),snippet:false,remove:false)
+assert(try! Data(contentsOf:snippetsURL) == Data([0xff]))
+testApp.usage.clear()
+assert(testApp.usage.total.words == 0)
+print("Damaged library isolation and usage reset passed")

@@ -42,24 +42,13 @@ with (
 ):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     d = pathlib.Path(tmp)
-    (d / "ModelSetup.swift").write_text(
-        (root / "ModelSetup.swift")
-        .read_text()
-        .replace(
-            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/",
-            f"http://127.0.0.1:{server.server_port}/",
-        )
-        .replace(
-            "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
-            hashlib.sha256(fixture).hexdigest(),
-        )
-    )
     (d / "main.swift").write_text(
         """import SwiftUI
 let dictionary = URL(fileURLWithPath:FileManager.default.currentDirectoryPath + "/dictionary.txt")
 MainActor.assumeIsolated {
 let defs = UserDefaults(suiteName: UUID().uuidString)!
-let speech = ModelSetup(true,defaults:defs)
+let catalog = [WhisperWeights(name:"base",size:"fixture",sha:"FIXTURE_SHA"), WhisperWeights.catalog[1]]
+let speech = ModelSetup(true,defaults:defs,modelBase:"http://127.0.0.1:PORT/",catalog:catalog)
 let text = ModelSetup(false,defaults:defs,port:PORT)
 @MainActor func settle(_ setup:ModelSetup) {
   let end = Date().addingTimeInterval(10)
@@ -75,7 +64,7 @@ settle(speech)
 assert(ModelSettings(defs).whisper)
 speech.select("tiny")
 settle(speech)
-assert(!ModelSettings(defs).whisper && !FileManager.default.fileExists(atPath:WhisperWeights.catalog[1].file.path))
+assert(ModelSettings(defs).whisper && !FileManager.default.fileExists(atPath:WhisperWeights.catalog[1].file.path))
 speech.select("base")
 speech.select("")
 settle(speech)
@@ -90,7 +79,9 @@ text.select("")
 assert(!ModelSettings(defs).ollama)
 print("Download, hash mismatch, cache, cancellation, Ollama pull and reuse passed")
 }
-""".replace("PORT", str(server.server_port))
+""".replace("PORT", str(server.server_port)).replace(
+            "FIXTURE_SHA", hashlib.sha256(fixture).hexdigest()
+        )
     )
     subprocess.run(
         [
@@ -100,7 +91,7 @@ print("Download, hash mismatch, cache, cancellation, Ollama pull and reuse passe
             + "-apple-macosx14.0",
             root / "Providers.swift",
             root / "Style.swift",
-            d / "ModelSetup.swift",
+            root / "ModelSetup.swift",
             d / "main.swift",
             "-o",
             d / "check",

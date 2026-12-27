@@ -59,10 +59,11 @@ class AudioSettings(wx.Dialog):
         ]
         self.device = self.choice(
             "Microphone",
-            ["System default"] + [d["name"] for _, d in self.devices],
+            [parent.tr("System default")] + [d["name"] for _, d in self.devices],
             parent.device,
         )
         self.key = self.choice("Hold to dictate", KEYS, parent.hotkey)
+        self.key.Bind(wx.EVT_KEY_DOWN, self.capture_key)
         self.meter = wx.Gauge(self, range=100)
         self.box.Add(self.meter, 0, wx.EXPAND | wx.ALL, 5)
         self.button("Test microphone", self.test_input)
@@ -74,7 +75,7 @@ class AudioSettings(wx.Dialog):
         self.box.Add(self.literal, 0, wx.ALL, 6)
         self.engine, self.models, self.folder = engine, models, folder
         self.language = self.choice(
-            "Spoken language", ["Automatic", *sorted(PACKS)], parent.spoken
+            "Spoken language", [parent.tr("Automatic"), *sorted(PACKS)], parent.spoken
         )
         self.language.Bind(wx.EVT_CHOICE, self.describe)
         self.message = wx.StaticText(self, size=(390, 55))
@@ -84,6 +85,13 @@ class AudioSettings(wx.Dialog):
         self.box.Add(self.CreateButtonSizer(wx.OK | wx.CANCEL), 0, wx.ALL, 8)
         self.Bind(wx.EVT_BUTTON, self.save, id=wx.ID_OK)
         self.SetSizerAndFit(self)
+
+    def capture_key(self, event):
+        index = event.KeyCode - wx.WXK_F1
+        if 0 <= index < len(KEYS):
+            self.key.Selection = index
+        else:
+            event.Skip()
 
     def choice(self, label, items, wanted):
         self.box.Add(

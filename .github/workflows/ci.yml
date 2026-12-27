@@ -28,6 +28,7 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
+    environment: ${{ matrix.os == 'macos-latest' && startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && vars.NOTARIZE == 'true' && 'apple-release' || 'build' }}
     defaults:
       run:
         shell: bash
@@ -54,6 +55,16 @@ jobs:
       - if: runner.os == 'macOS'
         run: command -v ffmpeg || brew install ffmpeg
       - run: bash tests/run.sh
+      - name: Sign and notarize Mac release
+        if: runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.NOTARIZE == 'true'
+        run: bash scripts/notarize.sh
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          DEVELOPER_ID: ${{ secrets.DEVELOPER_ID }}
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
       - if: runner.os == 'macOS'
         run: test "$(uname -m)" = arm64 && codesign --verify --strict --deep build/TinyWhis.app && ditto -c -k --keepParent build/TinyWhis.app TinyWhis-macOS.zip
       - if: runner.os != 'macOS'

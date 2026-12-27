@@ -93,6 +93,7 @@ let fourth = begin()
 fourth.preview(" safe", app: app)
 current = false
 fourth.commit(" wrong", app: app) { assert(!$0) }
+fourth.discard(app:app) { assert(!$0) }
 assert(buffer.hasSuffix("safe"))
 print("Live draft append, pending final, Unicode cancellation, manual edits and focus loss passed")
 

@@ -46,3 +46,40 @@ FA = {
     "Discard": "حذف",
     "Clipboard unavailable. Select the text to copy it.": "کپی انجام نشد. متن را انتخاب و کپی کنید.",
 }
+FA.update(
+    {
+        "Test microphone": "آزمایش میکروفون",
+        "Spoken language": "زبان گفتار",
+        "Download": "دانلود",
+        "Cancel": "لغو",
+        "Remove": "حذف",
+        "Automatic": "خودکار",
+        "Microphone": "میکروفون",
+        "Model": "مدل",
+        "Paused": "مکث",
+        "Literal next recording": "ضبط بعدی بدون ویرایش",
+        "Recording preferences": "تنظیمات ضبط",
+        "Record for review": "ضبط برای بازبینی",
+        "Finish": "پایان",
+        "Cancel download": "لغو دریافت",
+        "remaining": "باقی‌مانده",
+        "Decoder timed out. Check this draft.": "زمان پردازش تمام شد. پیش‌نویس را بررسی کنید.",
+        "System default": "پیش‌فرض سیستم",
+        "Hold to dictate": "کلید دیکته",
+        "Show recording window": "نمایش پنجرهٔ ضبط",
+        "Download / repair": "دریافت یا ترمیم",
+        "Remove shared pack?": "بستهٔ مشترک حذف شود؟",
+        "Download stopped. Retry when ready.": "دریافت متوقف شد. دوباره تلاش کنید.",
+        "Download this pack first.": "ابتدا این بسته را دریافت کنید.",
+        "This key is often used by other apps. Continue?": "برنامه‌های دیگر از این کلید استفاده می‌کنند. ادامه می‌دهید؟",
+    }
+)
+FA.update(
+    {
+        "Check the spoken language.": "زبان گفتار را بررسی کنید.",
+        "Review dictation": "بازبینی متن",
+        "Decoder timed out. Try again.": "زمان پردازش تمام شد. دوباره تلاش کنید.",
+        "Language pack needs repair. Download it again in Languages.": "بستهٔ زبان آسیب دیده است. آن را دوباره دریافت کنید.",
+        "Choose a spoken language if detection stalls.": "اگر زبان تشخیص داده نشد، زبان گفتار را انتخاب کنید.",
+    }
+)

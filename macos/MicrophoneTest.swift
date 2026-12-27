@@ -68,8 +68,8 @@ struct MicrophoneControls: View {
         if test.running { test.stop() } else { test.start(boost: boost) }
       }
     }
-    if test.running { ProgressView(value: test.level).tint(ice) }
-    Text(test.message.isEmpty ? "Raises soft voices and limits loud peaks. Background sounds may be louder too." : test.message)
+    if test.running { ProgressView(value: test.level).tint(ice).accessibilityLabel("Microphone").accessibilityValue(String(Int(test.level*100))+"%") }
+    Text(L(test.message.isEmpty ? "Raises soft voices and limits loud peaks. Background sounds may be louder too." : test.message))
       .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       .onDisappear { test.stop() }
       .onChange(of: boost) { test.message = "" }

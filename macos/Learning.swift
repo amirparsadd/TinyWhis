@@ -72,12 +72,7 @@ extension App {
     guard !pendingCorrections.contains(edit) else { return }
     if pendingCorrections.count >= 8 { pendingCorrections.removeFirst() }
     pendingCorrections.append(edit)
-    suggestion = edit
-    panel.ignoresMouseEvents = false
-    presentOverlay(for: field)
-    noticeTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
-      self?.dismissSuggestion()
-    }
+    // Keep edits in the private review queue, never in the floating panel.
   }
 
   func acceptSuggestion(_ selected: Correction? = nil) {
@@ -103,7 +98,7 @@ extension App {
   }
 
   func observeInsertion(_ text: String, in field: Target, previous: Int?) {
-    guard learning, let initial = field.range, let previous, text.utf16.count <= 16384,
+    guard learning, !appList("excludedApps").contains(frontBundle), let initial = field.range, let previous, text.utf16.count <= 16384,
       !snippets.contains(where: { $0.content == text })
     else { return }
     let start = initial.location

@@ -57,3 +57,53 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "the package tomorrow morning" in test("immediate", "en").lower()
         fixed = test("immediate", "en", "--language", "en")
         assert "the package tomorrow morning" in fixed.lower()
+
+    # eSpeak NG generated both fixtures. Check clauses independently of punctuation.
+    import random
+    from array import array
+
+    def clip(lang):
+        return subprocess.check_output(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-i",
+                f"tests/audio/{lang}.wav",
+                "-ar",
+                "16000",
+                "-f",
+                "f32le",
+                "-",
+            ]
+        )
+
+    en, fa = clip("en"), clip("fa")
+    rng = random.Random(23)
+    for title, raw, clauses in [
+        ("persian", fa, ["سلام", "امروز"]),
+        ("bilingual", fa + bytes(32000) + en, ["سلام", "package", "tomorrow"]),
+        (
+            "quiet",
+            array("f", (x * 0.015 for x in array("f", en))).tobytes()
+            + bytes(64000)
+            + en,
+            ["package", "tomorrow"],
+        ),
+        (
+            "noise",
+            array(
+                "f", (x + rng.uniform(-0.002, 0.002) for x in array("f", en))
+            ).tobytes(),
+            ["package", "tomorrow"],
+        ),
+    ]:
+        output = subprocess.check_output(
+            [base / "engine", base / "models", words], input=raw, timeout=30
+        )
+        row = json.loads(output.splitlines()[-1])
+        dropped = [part for part in clauses if part not in row["final"].lower()]
+        print(title, "missing clauses", dropped, flush=True)
+        assert not dropped
+        if title == "bilingual":
+            assert row["review"]

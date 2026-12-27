@@ -134,18 +134,26 @@ struct Overlay: View {
         }.padding(.horizontal, 12).frame(width: 292, height: 84)
           .background(canvas, in: RoundedRectangle(cornerRadius: 16))
       } else if !app.busy {
-        Text(app.status).multilineTextAlignment(.center).lineLimit(3).padding(12)
+        Text(L(app.status)).multilineTextAlignment(.center).lineLimit(3).padding(12)
           .frame(width: 292).background(canvas, in: RoundedRectangle(cornerRadius: 16))
       } else {
         let hint = app.listening && app.handsFree
         let preview = !app.snippet.isEmpty
         VStack(spacing: hint ? 3 : 5) {
+          HStack {
+            Text(String(format:"%d:%02d",app.elapsed/60,app.elapsed%60)).monospacedDigit()
+            if app.paused { Text("Paused") }
+            if app.literal { Text("Literal") }
+            if app.elapsed >= 269 { Text("Recording ends soon").foregroundStyle(.orange) }
+          }.font(.caption)
           if app.listening && app.status == "Starting microphone…" {
-            Text(app.status).font(.system(size: 12, weight: .medium))
+            Text(L(app.status)).font(.system(size: 12, weight: .medium))
           } else {
             Waveform(history: app.wave).frame(height: size.height * (hint && preview ? 0.31 : 0.43))
           }
-          if preview {
+          if app.expanded {
+            ScrollView { Text(app.snippet).frame(maxWidth:.infinity,alignment:.leading) }
+          } else if preview {
             Text(app.snippet.replacingOccurrences(of: "\n", with: " "))
               .font(.system(size: size == .large ? 14 : 12))
               .foregroundStyle(.primary).lineLimit(1).truncationMode(.head).frame(maxWidth: size.width - 24)
@@ -155,13 +163,13 @@ struct Overlay: View {
                 removal:.opacity))
               .environment(\.layoutDirection, app.rtl ? .rightToLeft : .leftToRight)
           }
-          if hint {
+          if app.forceReview && app.elapsed < 299 { Text(L(app.status)).font(.caption) } else if hint {
             Text(app.stopHint).font(.system(size: 11, weight: .medium))
               .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
               .frame(maxWidth: size.width - 24)
           }
         }.animation(reduceMotion ? nil : .easeOut(duration:0.19), value: app.snippet)
-          .padding(.horizontal, 12).frame(width: size.width, height: size.height)
+          .padding(.horizontal, 12).frame(width: app.expanded ? 480 : size.width, height: app.expanded ? 280 : size.height+20)
           .background(canvas, in: RoundedRectangle(cornerRadius: size.height * 0.31, style: .continuous))
       }
     }

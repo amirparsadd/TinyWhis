@@ -1,0 +1,38 @@
+name: Promote verified preview
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing preview tag
+        required: true
+      tested:
+        description: Notarized download, upgrade and manual desktop matrix passed
+        required: true
+        type: boolean
+permissions:
+  contents: write
+  attestations: read
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.tested
+    runs-on: macos-latest
+    environment: stable
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify the original artifacts and publish without rebuilding
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+          gh release download "$TAG"
+          for os in macOS Windows Linux; do
+            gh attestation verify "TinyWhis-$os.zip" --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
+          done
+          shasum -a 256 -c SHA256SUMS
+          ditto -x -k TinyWhis-macOS.zip unpacked
+          xcrun stapler validate unpacked/TinyWhis.app
+          spctl --assess --type execute unpacked/TinyWhis.app
+          gh release edit "$TAG" --prerelease=false --latest

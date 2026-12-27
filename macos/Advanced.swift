@@ -27,11 +27,18 @@ final class Usage: ObservableObject {
       }
     }
   }
+  func clear() {
+    do {
+      if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.removeItem(at:file) }
+      ledger=Ledger()
+      warning=""
+    } catch { warning=error.localizedDescription }
+  }
   var total: Totals {
     ledger.days.values.flatMap { $0.values }.reduce(into: Totals()) { $0.add($1) }
   }
   func record(_ data: [String: Any], inserted: Bool) {
-    guard warning.isEmpty, let raw = data["raw"] as? String, !raw.isEmpty,
+    guard !UserDefaults.standard.bool(forKey:"disableUsage"), warning.isEmpty, let raw = data["raw"] as? String, !raw.isEmpty,
       let code = data["language"] as? String, let seconds = data["seconds"] as? Double
     else { return }
     let formatter = DateFormatter()
@@ -65,40 +72,80 @@ final class Downloads: ObservableObject {
       scan()
     } catch { failure = "Language catalog unavailable." }
   }
-  func scan() {
-    installed = Set(
-      mapping.values.filter { file in
-        [folder, bundled].contains {
-          FileManager.default.fileExists(atPath: $0.appendingPathComponent(file).path)
-        }
-      })
+  @Published var damaged=Set<String>()
+  @Published var progress=[String:String]()
+  private var tasks=[String:Process]()
+  private var generation=0
+  func names(_ file:String)->String {
+    mapping.filter {$0.value==file}.keys.map {interfaceLanguage.localizedString(forIdentifier:$0) ?? $0}.sorted().joined(separator:", ")
   }
-  func get(_ code: String) {
-    guard let file = mapping[code], !installed.contains(file), pending.insert(file).inserted else {
-      return
-    }
-    failure = ""
-    let paths = ["--download", bundled.path, folder.path, code]
+  func scan() {
+    generation += 1
+    let token=generation
+    let files=Set(mapping.values)
+    let builtIn=files.filter {FileManager.default.fileExists(atPath:bundled.appendingPathComponent($0).path)}
+    installed.formUnion(builtIn)
+    let local=files.subtracting(builtIn).filter {FileManager.default.fileExists(atPath:folder.appendingPathComponent($0).path)}
+    installed.formIntersection(local.union(builtIn))
     queue.async {
-      let task = Process()
-      let err = Pipe()
-      task.executableURL = worker
-      task.arguments = paths
-      task.standardError = err
-      task.standardOutput = FileHandle.nullDevice
-      var message = ""
-      do {
-        try task.run()
-        task.waitUntilExit()
-        if task.terminationStatus != 0 {
-          message = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        }
-      } catch { message = error.localizedDescription }
-      let outcome = message
+      let valid=local.filter { file in
+        let p=Process()
+        p.executableURL=worker
+        p.arguments=["--verify-pack",self.folder.path,file]
+        p.standardOutput=FileHandle.nullDevice
+        do {try p.run();p.waitUntilExit();return p.terminationStatus==0}
+        catch {return false}
+      }
       DispatchQueue.main.async {
-        self.pending.remove(file)
+        guard token == self.generation else {return}
+        self.installed=builtIn.union(valid)
+        self.damaged=local.subtracting(valid)
+      }
+    }
+  }
+  func cancel(_ file:String) {
+    if let task=tasks.removeValue(forKey:file),task.isRunning {task.terminate()}
+    pending.remove(file)
+    progress[file]=nil
+  }
+  func get(_ code:String) {
+    guard let file=mapping[code], !installed.contains(file),pending.insert(file).inserted else {return}
+    failure=""
+    let task=Process()
+    tasks[file]=task
+    task.executableURL=worker
+    task.arguments=["--download",bundled.path,folder.path,code]
+    let output=Pipe()
+    task.standardOutput=output
+    task.standardError=output
+    queue.async {
+      let started=DispatchQueue.main.sync { () -> Bool in
+        guard self.tasks[file] === task else {return false}
+        do {try task.run(); self.progress[file]="0 MB"; return true}
+        catch {self.cancel(file); self.failure=error.localizedDescription;return false}
+      }
+      guard started else {return}
+      var buffer=Data()
+      while true {
+        let data=output.fileHandleForReading.availableData
+        if data.isEmpty {break}
+        buffer.append(data)
+        while let end=buffer.firstIndex(of:10) {
+          if let row=try? JSONSerialization.jsonObject(with:buffer[..<end]) as? [String:Int],
+             let received=row["received"],let total=row["total"] {
+            DispatchQueue.main.async {
+              if self.tasks[file] === task {self.progress[file]=String(format:"%.1f / %.1f MB",Double(received)/1e6,Double(total)/1e6)}
+            }
+          }
+          buffer.removeSubrange(...end)
+        }
+      }
+      task.waitUntilExit()
+      DispatchQueue.main.async {
+        guard self.tasks[file] === task else {return}
+        self.cancel(file)
         self.scan()
-        if !outcome.isEmpty { self.failure = outcome }
+        if task.terminationStatus != 0 {self.failure=self.names(file)+" · "+L("Download failed. Retry.")}
       }
     }
   }
@@ -135,7 +182,7 @@ struct Languages: View {
             SettingRow {
               VStack(alignment: .leading, spacing: 3) {
                 Text(name(code)).lineLimit(1)
-                Text(code).font(.caption).foregroundStyle(.secondary)
+                Text(store.names(file)).fixedSize(horizontal:false, vertical:true).font(.caption).foregroundStyle(.secondary)
               }
               Spacer()
               if store.installed.contains(file) {
@@ -146,9 +193,10 @@ struct Languages: View {
                 }
               } else if store.pending.contains(file) {
                 ProgressView().controlSize(.small)
-                Text("Pending").foregroundStyle(.secondary)
+                Text(store.progress[file] ?? L("Queued")).foregroundStyle(.secondary)
+                Button("Cancel"){store.cancel(file)}
               } else {
-                Button("Download") { store.get(code) }
+                Button(store.damaged.contains(file) ? "Repair" : "Download") { store.get(code) }
               }
             }
           }
@@ -161,6 +209,9 @@ struct Advanced: View {
   @ObservedObject var usage: Usage
   @ObservedObject var downloads: Downloads
   @ObservedObject var app: App
+  @AppStorage("disableUsage") var disableUsage=false
+  @AppStorage("excludedApps") var excludedApps=""
+  @State var clearing=false
   var body: some View {
     let t = usage.total
     ScrollView {
@@ -171,23 +222,31 @@ struct Advanced: View {
           stat("Audio", Duration.seconds(t.seconds).formatted(.time(pattern: .hourMinuteSecond)))
         }
         Text(
-          "Totals on this Mac · " + String(usage.ledger.days.count)
-            + (usage.ledger.days.count == 1 ? " active day" : " active days")
+          L("Active days on this Mac") + " · " + String(usage.ledger.days.count)
         )
         .foregroundStyle(.secondary)
+        HStack {
+          Toggle("Save usage totals",isOn:Binding(get:{!disableUsage},set:{disableUsage = !$0}))
+          Spacer()
+          Button("Clear usage") { clearing=true }.alert("Clear usage?",isPresented:$clearing) {
+            Button("Clear",role:.destructive) {usage.clear()}
+            Button("Cancel",role:.cancel){}
+          }
+        }
         if !usage.warning.isEmpty { Text(usage.warning).foregroundStyle(.red) }
         VStack(spacing: 11) {
           line("Speech recognition", ModelSettings().whisper ? "Local Whisper" : "TinyASR · INT4")
           line("Last model", usage.ledger.lastModel ?? "No dictations yet")
           line(
             "Language detection",
-            "TinyLID · " + String(downloads.installed.count)
-              + (downloads.installed.count == 1 ? " pack installed" : " packs installed"))
+            "TinyLID · " + L("Installed packs") + " " + String(downloads.installed.count))
           line("Speech detection", "Silero VAD")
           line("Punctuation", ModelSettings().ollama ? "Local Ollama" : "Built-in")
           line("Audio input", "16 kHz · mono")
         }.padding(16).surface()
         OptionalDownloads(app:app,store:downloads)
+        Text("When enabled, edits after dictation appear privately in Dictionary until you quit.").foregroundStyle(.secondary)
+        if app.learning {TextField("Excluded apps · comma-separated bundle IDs",text:$excludedApps)}
         Toggle("Suggest dictionary entries after edits", isOn: $app.learning).toggleStyle(.switch)
         Text(
           "After you correct a spelling, choose Add to Dictionary to remember it. Daily totals by language stay on this Mac. TinyWhis doesn’t keep recordings or transcripts."
@@ -197,15 +256,15 @@ struct Advanced: View {
   }
   func line(_ label: String, _ value: String) -> some View {
     HStack {
-      Text(label).foregroundStyle(.secondary)
+      Text(L(label)).foregroundStyle(.secondary)
       Spacer()
-      Text(value)
+      Text(L(value))
     }
   }
   func stat(_ label: String, _ value: String) -> some View {
     VStack(alignment: .leading, spacing: 6) {
-      Text(label).foregroundStyle(.secondary)
-      Text(value).font(.title2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(
+      Text(L(label)).foregroundStyle(.secondary)
+      Text(L(value)).font(.title2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(
         0.7)
     }.frame(maxWidth: .infinity, alignment: .leading).padding(14).surface()
   }
@@ -244,15 +303,18 @@ private struct OptionalDownloads: View {
     files = (WhisperWeights.catalog.map(\.file) + packs).filter { FileManager.default.fileExists(atPath:$0.path) }
   }
   func locked(_ file: URL) -> Bool {
-    app.busy || speech.working || store.mapping[app.language] == file.lastPathComponent ||
-      WhisperWeights.catalog.contains { $0.file == file && $0.name == speech.choice }
+    app.busy || store.pending.contains(file.lastPathComponent) || speech.working || store.mapping[app.language] == file.lastPathComponent ||
+      WhisperWeights.catalog.contains { $0.file == file && $0.name == speech.choice || ($0.file == file && $0.name == speech.defaults.string(forKey:"whisperChoice")) }
   }
   var body: some View {
     VStack(alignment:.leading,spacing:10) {
       if !files.isEmpty { Text("Optional downloads").font(.headline) }
       ForEach(files,id:\.self) { file in
         HStack {
-          Text(file.deletingPathExtension().lastPathComponent).lineLimit(1)
+          VStack(alignment:.leading) {
+            Text(store.names(file.lastPathComponent).isEmpty ? file.deletingPathExtension().lastPathComponent : store.names(file.lastPathComponent))
+            if locked(file) { Text("Switch models or languages and finish active downloads before removal.").font(.caption) }
+          }
           Spacer()
           if let size = try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize {
             Text(ByteCountFormatter.string(fromByteCount:Int64(size),countStyle:.file)).foregroundStyle(.secondary)
@@ -269,6 +331,6 @@ private struct OptionalDownloads: View {
           catch { self.error = error.localizedDescription }
         }
         Button("Cancel",role:.cancel){}
-      } message: { file in Text(file.lastPathComponent + " can be downloaded again. Shared languages will also become unavailable.") }
+      } message: { file in Text(file.lastPathComponent + " · " + store.names(file.lastPathComponent)) }
   }
 }

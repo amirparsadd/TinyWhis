@@ -37,6 +37,8 @@ struct SettingsView: View {
   @ObservedObject var app: App
   @AppStorage("interfaceLocale") private var interfaceLocale = ""
   @State var page = Page.home
+  @AppStorage("noClipboard") private var noClipboard = false
+  @AppStorage("literalApps") private var literalApps = ""
   @State private var search = ""
   @State private var editingSnippet = false
   @AppStorage("whisperEnabled") private var whisper = false
@@ -149,6 +151,13 @@ struct SettingsView: View {
         app.refreshAccess()
         mic = AVCaptureDevice.authorizationStatus(for: .audio)
       }
+      .onChange(of: app.showMicTest) {
+        if app.showMicTest {
+          app.showMicTest=false
+          page = .preferences
+          if !app.busy { app.microphoneTest.start(boost:app.voice) }
+        }
+      }
       .onChange(of: app.result) { showRecoveryIfNeeded() }
       .onChange(of: edit?.id) { showRecoveryIfNeeded() }
       .onChange(of: removing?.id) { showRecoveryIfNeeded() }
@@ -170,14 +179,17 @@ struct SettingsView: View {
         Text("to dictate")
       }.font(.system(size: 20, weight: .medium))
       if app.busy {
-        Text(app.handsFree ? app.stopHint : app.status).foregroundStyle(ice)
+        Text(app.handsFree ? app.stopHint : L(app.status)).foregroundStyle(ice)
+        if app.listening {
+          ProgressView(value:Double(app.level),total:100).accessibilityLabel("Microphone").accessibilityValue(String(app.level)+"%")
+        }
       } else {
         Text(LocalizedStringKey(app.activation.help)).foregroundStyle(.secondary)
       }
     }.frame(maxWidth: .infinity).padding(.vertical, 16)
     if !app.result.isEmpty {
       VStack(alignment: .leading, spacing: 10) {
-        Text("Check the original field before retrying.").fontWeight(.medium)
+        Text(L(app.reviewMessage)).fontWeight(.medium)
         ScrollView { Text(app.result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
           .frame(maxHeight: 90)
         Text("Focus a field and press ⌃⌥V within five minutes.").foregroundStyle(.secondary)
@@ -272,7 +284,11 @@ struct SettingsView: View {
       SettingRow {
         Toggle("Type live in the focused field", isOn: $app.liveTyping).toggleStyle(.switch).disabled(whisper)
       }
-      Text(whisper ? "Local Whisper returns text when you stop recording." : "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay.").font(.callout).foregroundStyle(.secondary)
+      Toggle("Never use the clipboard for insertion",isOn:$noClipboard)
+      Text("Electron editors use the clipboard. If disabled, copy the result manually.").foregroundStyle(.secondary)
+      TextField("Literal apps · comma-separated bundle IDs", text:$literalApps)
+      Text("⌃⌥L Literal next time · ⌃⌥P Pause or resume · ⌃⌥R Expand preview").foregroundStyle(.secondary)
+      Text(LocalizedStringKey(whisper ? "Local Whisper returns text when you stop recording." : "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay.")).font(.callout).foregroundStyle(.secondary)
       SettingRow {
         Text("Overlay size")
         Spacer()
@@ -306,6 +322,7 @@ struct SettingsView: View {
       $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
     }
     let snippet = page == .snippets
+    LibraryTools(app:app,snippet:snippet)
     if !entries.isEmpty || !search.isEmpty {
       TextField("Search", text: $search).textFieldStyle(.roundedBorder).controlSize(.large)
     }
@@ -320,6 +337,7 @@ struct SettingsView: View {
                 Image(systemName: "arrow.right").foregroundStyle(ice)
                 Text(edit.to).fontWeight(.medium).lineLimit(2).help(edit.to)
                 Spacer()
+                Button("Compare") { compare(edit.from,edit.to) }
                 Button("Dismiss") { app.ignoreCorrection(edit) }
                 Button("Add") { app.acceptSuggestion(edit) }.buttonStyle(.borderedProminent).tint(blue)
               }
@@ -360,11 +378,12 @@ struct SettingsView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
               }.buttonStyle(.plain)
               Menu {
+                Button("Compare") { compare(item.name,item.content) }
                 Button("Edit") { editingSnippet = snippet; edit = item }
                 Button("Remove", role: .destructive) { removing = item }
               } label: {
                 Image(systemName: "ellipsis").accessibilityLabel(item.name)
-              }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26)
+              }.accessibilityLabel(L("Actions for") + " " + item.name).menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26)
             }
           }
         }

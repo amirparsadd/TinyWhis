@@ -19,6 +19,26 @@ impl Pause {
     }
 }
 
+// A clear boundary between two short clauses gives the detector a second
+// chance to identify a switch between the two built-in languages.
+pub fn boundary(audio: &[f32]) -> Option<usize> {
+    let mut silent = 0;
+    let mut best = 0;
+    let mut midpoint = None;
+    for (i, frame) in audio.chunks(320).enumerate() {
+        if Pause::audible(frame) {
+            if silent >= 20 && silent > best && i - silent >= 50 && i * 320 + 16000 <= audio.len() {
+                best = silent;
+                midpoint = Some((i - silent / 2) * 320);
+            }
+            silent = 0;
+        } else {
+            silent += 1;
+        }
+    }
+    midpoint
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/pause.rs"]
 mod tests;

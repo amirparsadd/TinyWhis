@@ -71,7 +71,13 @@ enum ModelFiles {
   private var server: Process?
   private let session: URLSession
   private let port: UInt16
-  init(_ speech: Bool, defaults: UserDefaults = .standard, port: UInt16 = 11434) {
+  private let modelBase:String
+  private let catalog:[WhisperWeights]
+  init(_ speech: Bool, defaults: UserDefaults = .standard, port: UInt16 = 11434,
+       modelBase:String="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/",
+       catalog:[WhisperWeights]=WhisperWeights.catalog) {
+    self.modelBase=modelBase
+    self.catalog=catalog
     self.port = port
     self.defaults = defaults
     speechProvider = speech
@@ -84,11 +90,22 @@ enum ModelFiles {
   func restore() {
     if !choice.isEmpty && choice != "custom" { select(choice) }
   }
+  @Published var failedChoice:String?
+  func cancel() {
+    job?.cancel()
+    working=false
+    message=""
+    failedChoice=nil
+    choice=defaults.string(forKey:key+"Choice") ?? (defaults.bool(forKey:key+"Enabled") ? "custom" : "")
+  }
   func select(_ name: String) {
+    failedChoice=nil
     job?.cancel()
     choice = name
-    defaults.set(name, forKey:key+"Choice")
-    defaults.set(name == "custom", forKey:key+"Enabled")
+    if name.isEmpty || name == "custom" {
+      defaults.set(name, forKey:key+"Choice")
+      defaults.set(name == "custom", forKey:key+"Enabled")
+    }
     working = false
     message = ""
     guard !name.isEmpty, name != "custom" else { return }
@@ -97,24 +114,27 @@ enum ModelFiles {
     job = Task {
       do {
         if speechProvider {
-          guard let weights = WhisperWeights.catalog.first(where: { $0.name == name }) else {
+          guard let weights = catalog.first(where: { $0.name == name }) else {
             throw URLError(.unsupportedURL)
           }
           if !(await ModelFiles.valid(weights.file, sha: weights.sha)) {
             try Task.checkCancellation()
             message = "Downloading Whisper · " + weights.size
-            try await ModelFiles.download("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/" + weights.filename,
+            try await ModelFiles.download(modelBase + weights.filename,
               to:weights.file, sha:weights.sha)
           }
         } else {
           try await prepareOllama(name)
         }
         try Task.checkCancellation()
+        defaults.set(name, forKey:key+"Choice")
         defaults.set(true, forKey:key+"Enabled")
         message = speechProvider ? "Ready · Transcribes when you stop." : "Ready · Punctuates locally."
       } catch {
         guard !Task.isCancelled else { return }
-        message = error.localizedDescription + " Using the built-in model."
+        cancel()
+        failedChoice=name
+        message = error.localizedDescription
       }
       working = false
     }

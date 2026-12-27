@@ -28,8 +28,10 @@ if os.name == "nt":
         before = pattern.DocumentRange.Clone()
         after = pattern.DocumentRange.Clone()
         endpoint = ui.TextPatternRangeEndpoint
-        before.MoveEndpointByRange(endpoint.End, selection, endpoint.Start, 0)
-        after.MoveEndpointByRange(endpoint.Start, selection, endpoint.End, 0)
+        if not before.MoveEndpointByRange(endpoint.End, selection, endpoint.Start, 0):
+            return None
+        if not after.MoveEndpointByRange(endpoint.Start, selection, endpoint.End, 0):
+            return None
         return (
             c.ProcessId,
             tuple(c.GetRuntimeId()),
