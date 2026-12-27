@@ -38,7 +38,10 @@ def request(model=None):
             {
                 item["name"]
                 for item in result["models"]
-                if isinstance(item.get("name"), str) and is_local(item["name"])
+                if isinstance(item.get("name"), str)
+                and not item.get("remote_host")
+                and not item.get("remote_model")
+                and is_local(item["name"])
             }
         )
     finally:

@@ -41,8 +41,8 @@ On Windows, use `python` if that is your Python 3 launcher. If you extracted a p
 
 Focus an editable field. Press Escape to cancel a recording.
 
-- **macOS** — Grant Microphone and Accessibility access. Tap Fn to start and tap again to finish, or hold Fn for at least 0.35 seconds and release to finish. Change the shortcut in Settings → Activation. Closing the window keeps the app in the menu bar.
-- **Windows and Linux** — Hold F8 while speaking and release to insert the result.
+- **macOS** — Grant Microphone and Accessibility access. Tap Fn to start and tap again to finish, or hold Fn for at least 0.35 seconds and release to finish. Change the shortcut in Settings → Dictation key. Choose how it works under Activation. TinyWhis follows the system appearance automatically. Closing the window keeps the app in the menu bar.
+- **Windows and Linux** — Hold F8 while speaking and release to insert the result. If insertion fails, copy the text from the recovery dialog.
 
 On macOS, choose a spoken language in Settings or let TinyWhis detect it from installed packs. Download additional packs under Languages. Use Dictionary for preferred spellings and Snippets for phrases that expand when they match the entire recording.
 

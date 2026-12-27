@@ -50,8 +50,15 @@ extension App {
     list.removeAll { $0.id == entry.id }
     if !remove {
       let name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !name.isEmpty, !name.contains("|"), !name.contains(where: { $0.isNewline }),
-        !list.contains(where: { $0.name.lowercased() == name.lowercased() })
+      func key(_ value: String) -> String {
+        var result = value.lowercased()
+        if snippet {
+          while let last = result.last, ".!?؟。".contains(last) { result.removeLast() }
+        }
+        return result
+      }
+      guard !key(name).isEmpty, !name.contains("|"), !name.contains(where: { $0.isNewline }),
+        !list.contains(where: { key($0.name) == key(name) })
       else { throw problem("Choose a unique name without line breaks or vertical bars.") }
       var content = entry.content
       if snippet {

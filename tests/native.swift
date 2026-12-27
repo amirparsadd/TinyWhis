@@ -245,3 +245,13 @@ assert(SkillMentions(names:[]).expand("Run the D slop skill.") == "Run the D slo
 
 assert(names.expand("Apply the continue thread skill.") == "Apply the $continue-thread skill.")
 assert(names.expand("Run the missing skill.") == "Run the missing skill.")
+
+testApp.snippets = [Entry(name: "Weekly report", content: "One")]
+do {
+  try testApp.update(Entry(name: "weekly report?", content: "Two"), snippet: true, remove: false)
+  assertionFailure("An ambiguous snippet was accepted")
+} catch {
+  assert(testApp.snippets.count == 1)
+}
+testApp.snippets = []
+print("Snippet trigger collision rejected")

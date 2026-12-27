@@ -70,7 +70,10 @@ else:
                     at.STATE_EDITABLE
                 ):
                     return None
-                return item, item.queryText().caretOffset
+                text = item.queryText()
+                if text.getNSelections() or text.caretOffset < 0:
+                    return None
+                return item, text.caretOffset
             for child in item:
                 if child is not None:
                     found = visit(child, depth + 1)

@@ -39,4 +39,10 @@ FA = {
     "Download failed. Check your connection and disk space, then retry.": "دریافت ناموفق بود. اتصال اینترنت و فضای دیسک را بررسی و دوباره تلاش کنید.",
     "Ollama unavailable. Used built-in formatting.": "Ollama در دسترس نبود. متن با ابزار داخلی ویرایش شد.",
     "Download this model from the internet through local Ollama?": "این مدل از اینترنت با Ollama دریافت شود؟",
+    "Interface language": "زبان برنامه",
+    "Recover dictation": "بازیابی متن",
+    "Copy": "کپی",
+    "Copied": "کپی شد",
+    "Discard": "حذف",
+    "Clipboard unavailable. Select the text to copy it.": "کپی انجام نشد. متن را انتخاب و کپی کنید.",
 }

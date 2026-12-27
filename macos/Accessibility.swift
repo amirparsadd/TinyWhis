@@ -48,8 +48,7 @@ final class AccessPanel: NSPanel {
     titlebarAppearsTransparent = true
     titleVisibility = .hidden
     isMovableByWindowBackground = true
-    backgroundColor = .black
-    appearance = NSAppearance(named: .darkAqua)
+    backgroundColor = .windowBackgroundColor
     level = .floating
     collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
     contentView = NSHostingView(
@@ -59,7 +58,7 @@ final class AccessPanel: NSPanel {
           Text("Drag TinyWhis into the\nAccessibility list.").multilineTextAlignment(.center)
             .font(.system(size: 14, weight: .medium))
         }.padding(.top, 14).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .ignoresSafeArea().preferredColorScheme(.dark))
+        .ignoresSafeArea())
   }
 
   func present(on screen: NSScreen?) {

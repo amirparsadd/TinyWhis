@@ -25,7 +25,7 @@ enum Page: String, CaseIterable {
     }
   }
 }
-struct DarkRow<Content: View>: View {
+struct SettingRow<Content: View>: View {
   @ViewBuilder var content: () -> Content
   var body: some View {
     HStack(spacing: 12) { content() }.padding(.horizontal, 16).frame(
@@ -36,7 +36,9 @@ struct DarkRow<Content: View>: View {
 struct SettingsView: View {
   @ObservedObject var app: App
   @AppStorage("interfaceLocale") private var interfaceLocale = ""
-  @State private var page = Page.home
+  @State var page = Page.home
+  @State private var search = ""
+  @State private var editingSnippet = false
   @AppStorage("whisperEnabled") private var whisper = false
   @State private var edit: Entry?
   @State private var removing: Entry?
@@ -57,6 +59,7 @@ struct SettingsView: View {
         ForEach(Page.allCases, id: \.self) { p in
           Button {
             page = p
+            search = ""
             error = ""
           } label: {
             HStack(spacing: 11) {
@@ -68,10 +71,11 @@ struct SettingsView: View {
               }
               Spacer()
             }.padding(.horizontal, 12).frame(height: 37).background(
-              page == p ? Color.white.opacity(0.105) : .clear,
+              page == p ? ice.opacity(0.13) : .clear,
               in: RoundedRectangle(cornerRadius: 10)
             ).contentShape(Rectangle())
-          }.buttonStyle(.plain).foregroundStyle(page == p ? Color.white : Color(white: 0.68))
+          }.buttonStyle(.plain).foregroundStyle(page == p ? ice : Color.primary)
+            .accessibilityAddTraits(page == p ? .isSelected : [])
         }
         Spacer()
         Menu {
@@ -81,7 +85,7 @@ struct SettingsView: View {
         }.menuStyle(.borderlessButton).frame(width: 100).foregroundStyle(.secondary).padding(
           .leading, 9)
       }.padding(.horizontal, 14).padding(.top, 49).padding(.bottom, 20).frame(width: 194)
-        .background(Color(white: 0.037))
+        .background(canvas)
       Divider()
       VStack(alignment: .leading, spacing: 22) {
         HStack {
@@ -97,6 +101,7 @@ struct SettingsView: View {
           if page != .home { Spacer() }
           if page == .dictionary || page == .snippets {
             Button {
+              editingSnippet = page == .snippets
               edit = Entry()
             } label: {
               Label(page == .dictionary ? "Add word" : "Add snippet", systemImage: "plus").padding(
@@ -107,7 +112,7 @@ struct SettingsView: View {
         if !error.isEmpty { Text(error).foregroundStyle(.red) }
         switch page {
         case .home: ScrollView { VStack(spacing: 18) { home } }
-        case .languages: Languages(store: app.downloads)
+        case .languages: Languages(selection: $app.language, store: app.downloads).disabled(app.busy)
         case .advanced: Advanced(usage: app.usage, downloads: app.downloads, app: app)
         case .preferences: preferences
         default: library
@@ -116,12 +121,12 @@ struct SettingsView: View {
       }.padding(.horizontal, 34).padding(.top, 48).padding(.bottom, 26).frame(
         maxWidth: .infinity, maxHeight: .infinity
       )
-    }.frame(width: 780, height: 530).background(OLEDBackground()).preferredColorScheme(.dark)
+    }.frame(minWidth: 780, minHeight: 530).background(paper)
       .environment(\.locale, interfaceLocale.isEmpty ? Locale.current : Locale(identifier:interfaceLocale))
       .environment(\.layoutDirection, (interfaceLocale.isEmpty ? Locale.current : Locale(identifier:interfaceLocale)).language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight)
       .sheet(item: $edit) { entry in
-        EntryEditor(entry: entry, snippet: page == .snippets) { entry in
-          try app.update(entry, snippet: page == .snippets, remove: false)
+        EntryEditor(entry: entry, snippet: editingSnippet) { entry in
+          try app.update(entry, snippet: editingSnippet, remove: false)
         }
       }
       .alert(
@@ -144,7 +149,12 @@ struct SettingsView: View {
         app.refreshAccess()
         mic = AVCaptureDevice.authorizationStatus(for: .audio)
       }
-      .onChange(of: app.result) { if !app.result.isEmpty { page = .home } }
+      .onChange(of: app.result) { showRecoveryIfNeeded() }
+      .onChange(of: edit?.id) { showRecoveryIfNeeded() }
+      .onChange(of: removing?.id) { showRecoveryIfNeeded() }
+  }
+  private func showRecoveryIfNeeded() {
+    if !app.result.isEmpty && edit == nil && removing == nil { page = .home }
   }
   @ViewBuilder var home: some View {
     VStack(spacing: 15) {
@@ -155,30 +165,39 @@ struct SettingsView: View {
         Text(app.shortcut.rawValue).font(.system(size: 16, weight: .medium)).padding(
           .horizontal, 10
         ).padding(.vertical, 4).background(
-          Color(white: 0.12), in: RoundedRectangle(cornerRadius: 7)
-        ).overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.22)))
+          canvas, in: RoundedRectangle(cornerRadius: 7)
+        ).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.primary.opacity(0.15)))
         Text("to dictate")
       }.font(.system(size: 20, weight: .medium))
-      Text(
-        app.listening && app.handsFree ? app.stopHint :
-          (app.status == "Ready" ? app.activation.help : app.status)
-      )
-      .foregroundStyle(.secondary).multilineTextAlignment(.center)
+      if app.busy {
+        Text(app.handsFree ? app.stopHint : app.status).foregroundStyle(ice)
+      } else {
+        Text(LocalizedStringKey(app.activation.help)).foregroundStyle(.secondary)
+      }
     }.frame(maxWidth: .infinity).padding(.vertical, 16)
     if !app.result.isEmpty {
-      DarkRow {
-        VStack(alignment: .leading, spacing: 6) {
-          Text("Insertion interrupted").fontWeight(.medium)
-          Text("Focus a text field and press ⌃⌥V to insert.").foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Check the original field before retrying.").fontWeight(.medium)
+        ScrollView { Text(app.result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+          .frame(maxHeight: 90)
+        Text("Focus a field and press ⌃⌥V within five minutes.").foregroundStyle(.secondary)
+        HStack {
+          Button("Copy") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(app.result, forType: .string)
+            app.notice("Copied")
+          }
+          Button("Discard") { app.result = "" }
         }
-        Spacer()
-        Button("Discard") { app.result = "" }
-      }
+      }.padding(16).surface()
     }
     if mic != .authorized {
-      DarkRow {
+      SettingRow {
         Image(systemName: "mic")
-        Text("Microphone")
+        VStack(alignment: .leading) {
+          Text("Microphone")
+          Text("To hear you while you dictate.").font(.callout).foregroundStyle(.secondary)
+        }
         Spacer()
         Button(mic == .notDetermined ? "Allow" : "Open Settings") {
           if mic == .notDetermined {
@@ -192,9 +211,12 @@ struct SettingsView: View {
       }
     }
     if !app.trusted {
-      DarkRow {
+      SettingRow {
         Image(systemName: "keyboard")
-        Text("Accessibility")
+        VStack(alignment: .leading) {
+          Text("Accessibility")
+          Text("To type in the field you’re using.").font(.callout).foregroundStyle(.secondary)
+        }
         Spacer()
         Button("Open Settings") { app.openAccessibility() }
       }
@@ -206,7 +228,7 @@ struct SettingsView: View {
           Spacer()
           if !app.trial.isEmpty { Button("Clear") { app.trial = "" }.buttonStyle(.plain).foregroundStyle(ice) }
         }
-        TextField("Click here and start speaking…", text: $app.trial, axis: .vertical)
+        TextField("Click here, then use your dictation key…", text: $app.trial, axis: .vertical)
           .textFieldStyle(.plain).font(.system(size: 15)).lineLimit(3...7)
       }.padding(18).surface()
     }
@@ -218,79 +240,85 @@ struct SettingsView: View {
   var preferences: some View {
     ScrollView {
     VStack(alignment: .leading, spacing: 10) {
-      ProviderSettings()
-      DarkRow {
+      SettingRow {
         Text("Interface language")
         Spacer()
-        Picker("", selection:$interfaceLocale) {
+        Picker("Interface language", selection: $interfaceLocale) {
           Text("System").tag("")
           Text("English").tag("en")
           Text("فارسی").tag("fa")
         }.labelsHidden().frame(width:170)
       }
       Text("Recording").font(.headline).padding(.top, 12)
-      DarkRow {
+      SettingRow {
         VStack(alignment: .leading, spacing: 5) {
           MicrophoneControls(test: app.microphoneTest, boost: $app.voice)
         }.padding(.vertical, 12)
       }
-      DarkRow {
+      SettingRow {
         Text("Dictation key")
         Spacer()
-        Picker("", selection: $app.shortcut) {
-          ForEach(Shortcut.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Picker("Dictation key", selection: $app.shortcut) {
+          ForEach(Shortcut.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
         }.labelsHidden().frame(width: 170)
       }
-      DarkRow {
+      SettingRow {
         Text("Activation")
         Spacer()
-        Picker("", selection: $app.activation) {
-          ForEach(Activation.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        Picker("Activation", selection: $app.activation) {
+          ForEach(Activation.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
         }.labelsHidden().frame(width: 170)
       }
-      DarkRow {
+      SettingRow {
         Toggle("Type live in the focused field", isOn: $app.liveTyping).toggleStyle(.switch).disabled(whisper)
       }
       Text(whisper ? "Local Whisper returns text when you stop recording." : "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay.").font(.callout).foregroundStyle(.secondary)
-      DarkRow {
+      SettingRow {
         Text("Overlay size")
         Spacer()
-        Picker("", selection: $app.overlaySize) {
-          ForEach(OverlaySize.allCases, id: \.self) { size in Text(size.rawValue).tag(size) }
+        Picker("Overlay size", selection: $app.overlaySize) {
+          ForEach(OverlaySize.allCases, id: \.self) { size in Text(LocalizedStringKey(size.rawValue)).tag(size) }
         }.labelsHidden().pickerStyle(.segmented).frame(width: 218)
       }
-      DarkRow {
+      SettingRow {
         Text("Spoken language")
         Spacer()
         LanguagePicker(store: app.downloads, selection: $app.language)
         Button("Downloads") { page = .languages }
       }
-      DarkRow {
-        Text("Models, usage and learning")
+      Text("Automatic detection uses your installed languages.").foregroundStyle(.secondary)
+      Divider().padding(.vertical, 8)
+      ProviderSettings()
+      SettingRow {
+        Text("Usage and learning")
         Spacer()
         Button("Advanced") { page = .advanced }
       }
-      Text("Automatic detection uses your installed languages.")
-        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(
-          .horizontal, 4)
     }.disabled(app.busy)
     }
   }
   @ViewBuilder var library: some View {
-    let list = (page == .snippets ? app.snippets : app.entries).sorted {
+    let entries = page == .snippets ? app.snippets : app.entries
+    let list = entries.filter {
+      search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)
+        || $0.content.localizedCaseInsensitiveContains(search)
+    }.sorted {
       $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
     }
     let snippet = page == .snippets
-    if !snippet && !app.pendingCorrections.isEmpty {
+    if !entries.isEmpty || !search.isEmpty {
+      TextField("Search", text: $search).textFieldStyle(.roundedBorder).controlSize(.large)
+    }
+    if !snippet && search.isEmpty && !app.pendingCorrections.isEmpty {
       VStack(alignment: .leading, spacing: 8) {
         Text("Suggested spellings").font(.headline)
         ScrollView {
           VStack(spacing: 6) {
             ForEach(app.pendingCorrections, id: \.self) { edit in
-              DarkRow {
-                Text(edit.from).foregroundStyle(.secondary).lineLimit(1)
+              SettingRow {
+                Text(edit.from).foregroundStyle(.secondary).lineLimit(2).help(edit.from)
                 Image(systemName: "arrow.right").foregroundStyle(ice)
-                Text(edit.to).fontWeight(.medium).lineLimit(1)
+                Text(edit.to).fontWeight(.medium).lineLimit(2).help(edit.to)
                 Spacer()
                 Button("Dismiss") { app.ignoreCorrection(edit) }
                 Button("Add") { app.acceptSuggestion(edit) }.buttonStyle(.borderedProminent).tint(blue)
@@ -300,10 +328,12 @@ struct SettingsView: View {
         }.frame(height: min(124, CGFloat(app.pendingCorrections.count) * 62))
       }
     }
-    if list.isEmpty {
+    if list.isEmpty && !search.isEmpty {
+      ContentUnavailableView.search(text: search)
+    } else if list.isEmpty {
       VStack(spacing: 13) {
         Image(systemName: page.icon).font(.system(size: 32, weight: .light)).foregroundStyle(
-          Color(white: 0.65))
+          Color.secondary)
         Text(snippet ? "No snippets yet" : "Your dictionary is empty").font(
           .system(size: 17, weight: .medium))
         Text(
@@ -317,9 +347,9 @@ struct SettingsView: View {
       ScrollView {
         LazyVStack(spacing: 7) {
           ForEach(list) { item in
-            DarkRow {
+            SettingRow {
               Button {
-                edit = item
+                editingSnippet = snippet; edit = item
               } label: {
                 VStack(alignment: .leading, spacing: 4) {
                   Text(item.name).fontWeight(.medium).lineLimit(1)
@@ -330,10 +360,10 @@ struct SettingsView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
               }.buttonStyle(.plain)
               Menu {
-                Button("Edit") { edit = item }
+                Button("Edit") { editingSnippet = snippet; edit = item }
                 Button("Remove", role: .destructive) { removing = item }
               } label: {
-                Image(systemName: "ellipsis")
+                Image(systemName: "ellipsis").accessibilityLabel(item.name)
               }.menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 26)
             }
           }
@@ -353,11 +383,11 @@ struct EntryEditor: View {
     VStack(alignment: .leading, spacing: 14) {
       Text(snippet ? "Snippet" : "Dictionary word").font(.title2.bold())
       Text(snippet ? "Spoken phrase" : "Preferred spelling").fontWeight(.medium)
-      TextField("", text: $entry.name).textFieldStyle(.roundedBorder).controlSize(.large).focused(
+      TextField(snippet ? "Spoken phrase" : "Preferred spelling", text: $entry.name).labelsHidden().textFieldStyle(.roundedBorder).controlSize(.large).focused(
         $focus)
       Text(snippet ? "Insert this text" : "Other spellings · Optional").fontWeight(.medium)
-      TextEditor(text: $entry.content).scrollContentBackground(.hidden).padding(9).frame(height: 92)
-        .background(Color(white: 0.09), in: RoundedRectangle(cornerRadius: 9))
+      TextEditor(text: $entry.content).accessibilityLabel(snippet ? "Insert this text" : "Other spellings").scrollContentBackground(.hidden).padding(9).frame(height: 92)
+        .background(paper, in: RoundedRectangle(cornerRadius: 9))
       if !snippet { Text("Enter one spelling per line.").foregroundStyle(.secondary) }
       if !error.isEmpty { Text(error).foregroundStyle(.red) }
       HStack {
@@ -371,7 +401,7 @@ struct EntryEditor: View {
         }.keyboardShortcut(.defaultAction).disabled(
           entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-    }.padding(26).frame(width: 414).background(.black).preferredColorScheme(.dark).onAppear {
+    }.padding(26).frame(width: 414).background(canvas).onAppear {
       focus = true
     }
   }

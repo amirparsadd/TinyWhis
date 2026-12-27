@@ -180,16 +180,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     bar.menu = statusMenu()
     window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 780, height: 530),
-      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered,
+      styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered,
       defer: false)
     window.contentView = NSHostingView(rootView: SettingsView(app: self).ignoresSafeArea())
     window.title = "TinyWhis"
     window.titleVisibility = .hidden
     window.titlebarAppearsTransparent = true
-    window.backgroundColor = .black
-    window.appearance = NSAppearance(named: .darkAqua)
-    window.setContentSize(NSSize(width: 780, height: 530))
-    window.center()
+    window.backgroundColor = .windowBackgroundColor
+    window.contentMinSize = NSSize(width: 780, height: 530)
+    window.setFrameAutosaveName("TinyWhisSettings")
+    if !window.setFrameUsingName("TinyWhisSettings") { window.center() }
     window.isReleasedWhenClosed = false
     window.delegate = self
     panel = SpeechPanel(

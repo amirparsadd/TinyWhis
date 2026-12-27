@@ -1,23 +1,38 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 bash tests/mac.sh
 cd build/native-tests
-sed -i '' 's/@State private var page = Page.home/@State var page = Page.home/' Library.swift
+mkdir -p Review.app/Contents/{MacOS,Resources}
+cp -R ../../macos/*.lproj Review.app/Contents/Resources/
 cat >>main.swift <<'SWIFT'
-NSApp.appearance=NSAppearance(named:.darkAqua)
-for page in Page.allCases {
- let host=NSHostingController(rootView:SettingsView(app:testApp,page:page))
- let w=NSWindow(contentViewController:host)
- w.appearance=NSAppearance(named:.darkAqua)
- let v=host.view
- v.frame=NSRect(x:0,y:0,width:760,height:494)
- w.setContentSize(NSSize(width:760,height:494)); w.orderBack(nil); RunLoop.main.run(until: Date().addingTimeInterval(0.18))
- v.layoutSubtreeIfNeeded()
- let rect=v.bounds
- let bmp=v.bitmapImageRepForCachingDisplay(in:rect)!
- v.cacheDisplay(in:rect,to:bmp)
- try! bmp.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:page.rawValue+".png"))
+testApp.status = "Ready"
+testApp.result = ""
+testApp.refreshAccess()
+testApp.listening = false
+testApp.busy = false
+for lang in ["en","fa"] {
+ UserDefaults.standard.set(lang, forKey:"interfaceLocale")
+ testApp.trial = lang == "en" ? "Can you send the draft to the team by Friday?" : "می‌تونی پیش‌نویس رو تا جمعه برای تیم بفرستی؟"
+ for page in Page.allCases {
+  let host = NSHostingController(rootView: SettingsView(app:testApp,page:page))
+  let w = NSWindow(contentViewController:host)
+  let v = host.view
+  w.setContentSize(NSSize(width:780,height:530))
+  w.orderBack(nil)
+  for mode in [NSAppearance.Name.aqua, .darkAqua] {
+   NSApp.appearance = NSAppearance(named:mode)
+   RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+   v.layoutSubtreeIfNeeded()
+   let rect = v.bounds
+   let bmp = v.bitmapImageRepForCachingDisplay(in:rect)!
+   v.cacheDisplay(in:rect,to:bmp)
+   let name = lang + "-" + page.rawValue + (mode == .aqua ? "-light" : "-dark")
+   try! bmp.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:name+".png"))
+  }
+  w.orderOut(nil)
+ }
 }
 SWIFT
-swiftc *.swift -o review && ./review
+swiftc *.swift -o Review.app/Contents/MacOS/review
+Review.app/Contents/MacOS/review

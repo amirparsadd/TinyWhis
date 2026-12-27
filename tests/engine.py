@@ -37,6 +37,11 @@ with tempfile.TemporaryDirectory() as tmp:
         json.dumps({first.rstrip("?"): "Line one\n\nLine two"})
     )
     assert test("question", "en") == "Line one\n\nLine two"
+    if first.endswith("?"):
+        (Path(tmp) / "snippets.json").write_text(
+            json.dumps({first[:-1]: "Statement", first: "Question"})
+        )
+        assert test("question", "en") == "Question"
     # Missing packs never start a download, even for an explicit language.
     unavailable = subprocess.run(
         [base / "engine", base / "models", words, "--language", "es"],

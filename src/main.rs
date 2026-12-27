@@ -366,15 +366,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         if path.exists() {
             let expansions: std::collections::BTreeMap<String, String> =
                 serde_json::from_slice(&fs::read(path)?)?;
-            let key = result
-                .trim()
-                .trim_end_matches(['.', '!', '?', '؟', '。'])
-                .to_lowercase();
-            if let Some((_, replacement)) = expansions.iter().find(|(k, _)| {
+            let spoken = result.trim().to_lowercase();
+            let key = spoken.trim_end_matches(['.', '!', '?', '؟', '。']);
+            let mut candidates = expansions.iter().filter(|(k, _)| {
                 k.trim_end_matches(['.', '!', '?', '؟', '。'])
                     .to_lowercase()
                     == key
-            }) {
+            });
+            // Older libraries can contain two triggers differing only by punctuation.
+            // Prefer a literal match and leave ambiguous speech unchanged.
+            let exact = expansions.iter().find(|(k, _)| k.to_lowercase() == spoken);
+            let matched = exact.or_else(|| {
+                let first = candidates.next()?;
+                candidates.next().is_none().then_some(first)
+            });
+            if let Some((_, replacement)) = matched {
                 result = replacement.clone();
                 expanded_snippet = true;
             }

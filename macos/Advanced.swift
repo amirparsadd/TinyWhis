@@ -104,16 +104,23 @@ final class Downloads: ObservableObject {
   }
 }
 struct Languages: View {
+  @Environment(\.locale) private var locale
+  @Binding var selection: String
   @ObservedObject var store: Downloads
   @State private var query = ""
   func name(_ code: String) -> String {
-    Locale.current.localizedString(forIdentifier: code) ?? code
+    locale.localizedString(forIdentifier: code) ?? code
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 13) {
       Text(
         "Only installed languages are detected. Choose Download to add a pack. Some languages share a pack."
       ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      HStack {
+        Text("Spoken language")
+        Spacer()
+        LanguagePicker(store: store, selection: $selection)
+      }
       TextField("Find a language", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
       if !store.failure.isEmpty { Text(store.failure).foregroundStyle(.red) }
       let codes = store.mapping.keys.filter {
@@ -125,14 +132,18 @@ struct Languages: View {
         LazyVStack(spacing: 6) {
           ForEach(codes, id: \.self) { code in
             let file = store.mapping[code]!
-            DarkRow {
+            SettingRow {
               VStack(alignment: .leading, spacing: 3) {
                 Text(name(code)).lineLimit(1)
                 Text(code).font(.caption).foregroundStyle(.secondary)
               }
               Spacer()
               if store.installed.contains(file) {
-                Label("Available", systemImage: "checkmark").foregroundStyle(.secondary)
+                if selection == code {
+                  Label("Selected", systemImage: "checkmark").foregroundStyle(ice)
+                } else {
+                  Button("Use") { selection = code }
+                }
               } else if store.pending.contains(file) {
                 ProgressView().controlSize(.small)
                 Text("Pending").foregroundStyle(.secondary)
@@ -175,7 +186,7 @@ struct Advanced: View {
           line("Speech detection", "Silero VAD")
           line("Punctuation", ModelSettings().ollama ? "Local Ollama" : "Built-in")
           line("Audio input", "16 kHz · mono")
-        }.padding(16).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
+        }.padding(16).surface()
         OptionalDownloads(app:app,store:downloads)
         Toggle("Suggest dictionary entries after edits", isOn: $app.learning).toggleStyle(.switch)
         Text(
@@ -196,19 +207,26 @@ struct Advanced: View {
       Text(label).foregroundStyle(.secondary)
       Text(value).font(.title2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(
         0.7)
-    }.frame(maxWidth: .infinity, alignment: .leading).padding(14).background(
-      Color.white.opacity(0.065), in: RoundedRectangle(cornerRadius: 12))
+    }.frame(maxWidth: .infinity, alignment: .leading).padding(14).surface()
   }
 }
 
 struct LanguagePicker: View {
+  @Environment(\.locale) private var locale
   @ObservedObject var store: Downloads
   @Binding var selection: String
+  private var installedCodes: [String] {
+    store.mapping.compactMap { store.installed.contains($0.value) ? $0.key : nil }.sorted {
+      let a = locale.localizedString(forIdentifier: $0) ?? $0
+      let b = locale.localizedString(forIdentifier: $1) ?? $1
+      return a.compare(b, options: .caseInsensitive, locale: locale) == .orderedAscending
+    }
+  }
   var body: some View {
     Picker("Spoken language", selection: $selection) {
       Text("Automatic").tag("")
-      ForEach(store.mapping.keys.sorted().filter { store.installed.contains(store.mapping[$0]!) }, id: \.self) { code in
-        Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(code)
+      ForEach(installedCodes, id: \.self) { code in
+        Text(locale.localizedString(forIdentifier: code) ?? code).tag(code)
       }
     }.labelsHidden().frame(width: 162)
   }

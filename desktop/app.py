@@ -80,10 +80,19 @@ class Session:
             self.send(error="Decoder disconnected.")
 
     def read(self):
-        for line in self.task.stdout:
-            self.send(**json.loads(line))
-        if self.task.wait():
-            self.send(error="Unable to decode. Check models and dictionary.")
+        try:
+            for line in self.task.stdout:
+                msg = json.loads(line)
+                if not isinstance(msg, dict):
+                    raise ValueError
+                self.send(**msg)
+                if "final" in msg or "error" in msg:
+                    self.task.wait()
+                    return
+        except (ValueError, TypeError, OSError):
+            self.task.kill()
+        self.task.wait()
+        self.send(error="Unable to decode. Check models and dictionary.")
 
     def stop(self, cancel):
         self.stream.close()
@@ -160,8 +169,7 @@ class Window(wx.Frame):
             btn.Bind(wx.EVT_BUTTON, fn)
             return btn
 
-        panel.SetBackgroundColour("#000000")
-        panel.SetForegroundColour("#fafafa")
+        self.labels[add(wx.StaticText(panel))] = "Interface language"
         self.language = add(wx.Choice(panel, choices=["English", "فارسی"]))
         self.language.Selection = int(self.fa)
         self.language.Bind(wx.EVT_CHOICE, self.translate)
@@ -199,7 +207,7 @@ class Window(wx.Frame):
         self.tray = Tray(self) if wx.adv.TaskBarIcon.IsAvailable() else None
         self.Bind(wx.EVT_CLOSE, self.close)
         self.Bind(wx.EVT_CHAR_HOOK, self.key)
-        self.timeout = wx.CallLater(300000, self.cancel)
+        self.timeout = wx.CallLater(300000, self.finish)
         self.timeout.Stop()
 
     def tr(self, text):
@@ -431,6 +439,39 @@ class Window(wx.Frame):
         self.status.Label = status
         self.meter.Value = 0
 
+    def recover(self, text, reason=""):
+        title = self.tr("Insertion interrupted. Check the original field.")
+        self.reset(title)
+        with wx.Dialog(self, title=self.tr("Recover dictation")) as dialog:
+            layout = wx.BoxSizer(wx.VERTICAL)
+            label = wx.StaticText(dialog, label=reason or title)
+            label.Wrap(self.FromDIP(420))
+            layout.Add(label, 0, wx.ALL, 12)
+            field = wx.TextCtrl(
+                dialog,
+                value=text,
+                style=wx.TE_READONLY | wx.TE_MULTILINE,
+                size=self.FromDIP((440, 150)),
+            )
+            layout.Add(field, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, 12)
+            actions = dialog.CreateButtonSizer(wx.OK | wx.CANCEL)
+            dialog.FindWindowById(wx.ID_OK, dialog).SetLabel(self.tr("Copy"))
+            dialog.FindWindowById(wx.ID_CANCEL, dialog).SetLabel(self.tr("Discard"))
+            layout.Add(actions, 0, wx.EXPAND | wx.ALL, 12)
+            dialog.SetSizerAndFit(layout)
+            while dialog.ShowModal() == wx.ID_OK:
+                if wx.TheClipboard.Open():
+                    try:
+                        if wx.TheClipboard.SetData(wx.TextDataObject(text)):
+                            wx.TheClipboard.Flush()
+                            self.status.Label = self.tr("Copied")
+                            break
+                    finally:
+                        wx.TheClipboard.Close()
+                label.Label = self.tr(
+                    "Clipboard unavailable. Select the text to copy it."
+                )
+
     def receive(self, session, msg):
         if session is not self.session:
             return
@@ -451,14 +492,14 @@ class Window(wx.Frame):
                 self.reset(self.tr("No speech detected"))
                 return
             try:
-                ok = target.insert(self.destination, msg["final"])
-                self.reset(
-                    self.tr("Inserted")
-                    if ok
-                    else self.tr("Insertion interrupted. Check the original field.")
-                )
+                inserted = target.insert(self.destination, msg["final"])
             except Exception as err:
-                self.reset(str(err))
+                self.recover(msg["final"], str(err))
+                return
+            if inserted:
+                self.reset(self.tr("Inserted"))
+            else:
+                self.recover(msg["final"])
         elif "download" in msg:
             self.status.Label = self.tr("Downloading language pack…")
         elif self.recording:
@@ -467,6 +508,8 @@ class Window(wx.Frame):
 
 if __name__ == "__main__":
     app = wx.App()
+    if hasattr(app, "SetAppearance") and hasattr(wx, "APP_APPEARANCE_SYSTEM"):
+        app.SetAppearance(wx.APP_APPEARANCE_SYSTEM)
     window = Window()
     window.Show()
     app.MainLoop()

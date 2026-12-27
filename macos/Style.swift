@@ -1,29 +1,19 @@
 import SwiftUI
 
-let ice = Color(red: 0.47, green: 0.64, blue: 1)
+let ink = NSColor(name: nil) { appearance in
+  if appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+    return NSColor(srgbRed: 0.53, green: 0.72, blue: 1, alpha: 1)
+  }
+  return NSColor(srgbRed: 0.14, green: 0.27, blue: 0.78, alpha: 1)
+}
+let ice = Color(nsColor: ink)
+let canvas = Color(nsColor: .windowBackgroundColor)
+let paper = Color(nsColor: .textBackgroundColor)
 
 extension View {
-  func surface(radius: CGFloat = 13) -> some View {
-    background(Color(white: 0.059), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-  }
-}
-
-struct OLEDBackground: View {
-  // Tile one small texture so microphone updates never regenerate the noise.
-  private static let grain: Image = {
-    let side = 192
-    let bytes = (0..<(side * side)).map { _ in UInt8.random(in: 0...255) }
-    let bitmap = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8,
-      bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: [],
-      provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
-      shouldInterpolate: false, intent: .defaultIntent)!
-    return Image(decorative: bitmap, scale: 2)
-  }()
-
-  var body: some View {
-    RadialGradient(colors: [Color(red: 0.045, green: 0.056, blue: 0.085), .black],
-      center: UnitPoint(x: 0.52, y: 0.13), startRadius: 0, endRadius: 350)
-      .overlay(Self.grain.resizable(resizingMode: .tile).interpolation(.none).opacity(0.022))
-      .allowsHitTesting(false).accessibilityHidden(true)
+  func surface(radius: CGFloat = 10) -> some View {
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    return background(paper, in: shape)
+      .overlay(shape.strokeBorder(Color.primary.opacity(0.09)).allowsHitTesting(false))
   }
 }

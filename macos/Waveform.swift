@@ -41,8 +41,9 @@ final class WaveHistory {
 
 struct Waveform: NSViewRepresentable {
   let history: WaveHistory?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   func makeNSView(context: Context) -> WaveView { WaveView(history) }
-  func updateNSView(_ view: WaveView, context: Context) { view.history = history }
+  func updateNSView(_ view: WaveView, context: Context) { view.history = reduceMotion ? nil : history }
 }
 
 // A nonactivating floating panel may never receive SwiftUI animation ticks.
@@ -90,7 +91,7 @@ final class WaveView: NSView {
     context.setLineWidth(mid < 22 ? 0.55 : 0.75)
     for layer in 0..<layers {
       let t = Double(layer) / Double(layers - 1)
-      context.setStrokeColor(NSColor(ice).withAlphaComponent(0.30 + 0.50 * t).cgColor)
+      context.setStrokeColor(ink.withAlphaComponent(0.30 + 0.50 * t).cgColor)
       context.beginPath()
       for step in 0...steps {
         let u = Double(step) / Double(steps)
@@ -131,10 +132,10 @@ struct Overlay: View {
             Button("Add to Dictionary") { app.acceptSuggestion() }.buttonStyle(.borderedProminent)
           }
         }.padding(.horizontal, 12).frame(width: 292, height: 84)
-          .background(.black, in: RoundedRectangle(cornerRadius: 16))
+          .background(canvas, in: RoundedRectangle(cornerRadius: 16))
       } else if !app.busy {
         Text(app.status).multilineTextAlignment(.center).lineLimit(3).padding(12)
-          .frame(width: 292).background(.black, in: RoundedRectangle(cornerRadius: 16))
+          .frame(width: 292).background(canvas, in: RoundedRectangle(cornerRadius: 16))
       } else {
         let hint = app.listening && app.handsFree
         let preview = !app.snippet.isEmpty
@@ -147,7 +148,7 @@ struct Overlay: View {
           if preview {
             Text(app.snippet.replacingOccurrences(of: "\n", with: " "))
               .font(.system(size: size == .large ? 14 : 12))
-              .foregroundStyle(.white.opacity(0.72)).lineLimit(1).truncationMode(.head).frame(maxWidth: size.width - 24)
+              .foregroundStyle(.primary).lineLimit(1).truncationMode(.head).frame(maxWidth: size.width - 24)
               .id(app.snippet)
               .transition(reduceMotion ? .identity : .asymmetric(
                 insertion: .offset(y:8).combined(with:.opacity).combined(with:.blur),
@@ -156,14 +157,14 @@ struct Overlay: View {
           }
           if hint {
             Text(app.stopHint).font(.system(size: 11, weight: .medium))
-              .foregroundStyle(.white.opacity(0.82)).lineLimit(1).minimumScaleFactor(0.8)
+              .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
               .frame(maxWidth: size.width - 24)
           }
         }.animation(reduceMotion ? nil : .easeOut(duration:0.19), value: app.snippet)
           .padding(.horizontal, 12).frame(width: size.width, height: size.height)
-          .background(.black, in: RoundedRectangle(cornerRadius: size.height * 0.31, style: .continuous))
+          .background(canvas, in: RoundedRectangle(cornerRadius: size.height * 0.31, style: .continuous))
       }
-    }.preferredColorScheme(.dark)
+    }
   }
 }
 
