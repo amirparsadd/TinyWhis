@@ -2,6 +2,10 @@
 
 TinyWhis turns speech into text in the focused field. The Rust engine runs locally with TinyASR and includes English and Persian. The native app requires macOS 14 or later. Windows and Linux X11 support is experimental.
 
+[Website](https://amirparsadd.github.io/TinyWhis/) · [Preview downloads](https://github.com/amirparsadd/TinyWhis/releases) · [CI](https://github.com/amirparsadd/TinyWhis/actions/workflows/ci.yml)
+
+The Mac preview targets Apple silicon on macOS 14+. Compare the ZIP with SHA256SUMS before extracting it. Move TinyWhis to Applications. This build is locally signed and not notarized, so macOS may block it. You can also build locally using the steps below.
+
 ## Build and run
 
 From the repository root, use stable Rust with Cargo (2024 edition), Python 3 and curl. Prepare the pinned sources and bundled models before running Cargo. The first build needs internet access.
@@ -73,4 +77,4 @@ For Rust tests alone, run `cargo test --locked --all-features`.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). See the [emoji](EMOJIBASE-LICENSE) and [Unicode](UNICODE-LICENSE) and [phone metadata](PHONE-LICENSE) notices.
+[GPL-3.0-or-later](LICENSE). See [distribution notices](NOTICE.md) for bundled models, libraries and data.

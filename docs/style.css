@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+body{margin:auto;padding:0 6%;max-width:1280px;min-height:100svh;display:flex;flex-direction:column;background:#fafaf7;color:#141824;font:16px/1.5 system-ui,sans-serif}
+header,footer,strong,main{display:flex;align-items:center}
+header,footer{padding:30px 0;gap:24px}
+strong{font-size:23px;letter-spacing:-1px;gap:9px;margin-right:auto}
+a{color:inherit;text-underline-offset:4px}
+header a{text-decoration:none;font-weight:550}
+a:hover{color:#284bd9;text-decoration:underline}
+main{flex:1;justify-content:space-between;gap:6%;padding:64px 0 90px}
+h1{font-size:clamp(64px,7vw,98px);line-height:.98;letter-spacing:-.075em;font-weight:620;margin:0}
+h1 span{color:#395bfa}
+section p{max-width:36ch;color:#495062;font-size:clamp(18px,1.6vw,21px);margin:26px 0 32px}
+kbd{font:500 .85em system-ui;border:1px solid #bec3d0;border-bottom-width:2px;border-radius:6px;padding:1px 6px}
+.primary{display:inline-flex;gap:28px;background:#284bd9;color:white;font-weight:600;padding:14px 22px;border-radius:12px;text-decoration:none}
+.primary:hover{background:#1734ab;color:white;text-decoration:none}
+small{display:block;color:#575f70;margin-top:12px}
+figure{margin:0;width:44%;border-radius:26px;padding:32px 36px;background:radial-gradient(ellipse at 50% 20%,#172548,#0b0e18 70%);color:white;box-shadow:0 20px 60px -28px #17254870}
+figcaption{text-align:center;color:#bdccff;font-size:14px}
+.wave{height:110px;margin:12px 0;background:center/contain no-repeat url(wave.svg)}
+.example{border-top:1px solid #ffffff25;padding:18px 0 0;font-size:clamp(19px,1.8vw,24px)}
+.example+.example{margin-top:20px}
+.example p{margin:0 0 5px;color:#b1bbd1;font-size:.8em}
+em{color:#95b9ff;font-style:normal}
+b{font-weight:500}
+footer{flex-wrap:wrap;font-size:14px;color:#51596b;border-top:1px solid #dcdfe6}
+footer span{margin-right:auto}
+@media(max-width:800px){main{flex-direction:column;align-items:start;gap:48px;padding:38px 0 60px}figure{width:100%;padding:24px}footer{gap:14px}header{padding:20px 0}h1{font-size:clamp(50px,14vw,80px)}}

@@ -26,22 +26,43 @@ def fetch(i):
         return
     f = pathlib.Path("upstream") / p
     f.parent.mkdir(parents=True, exist_ok=True)
-    if not f.exists():
-        subprocess.run(
-            [
-                "curl",
-                "-fsSL",
-                "--retry",
-                "3",
-                "https://raw.githubusercontent.com/dkaraush/tinyasr/" + rev + "/" + p,
-                "-o",
-                f,
-            ],
-            check=True,
-        )
-    b = f.read_bytes()
-    assert hashlib.sha1(f"blob {len(b)}\0".encode() + b).hexdigest() == i["sha"], p
+
+    def verified(path):
+        if not path.is_file():
+            return False
+        b = path.read_bytes()
+        return hashlib.sha1(f"blob {len(b)}\0".encode() + b).hexdigest() == i["sha"]
+
+    if verified(f):
+        return
+    tmp = f.with_name(f.name + ".part")
+    try:
+        for host in (
+            f"https://raw.githubusercontent.com/dkaraush/tinyasr/{rev}/",
+            f"https://cdn.jsdelivr.net/gh/dkaraush/tinyasr@{rev}/",
+        ):
+            result = subprocess.run(
+                [
+                    "curl",
+                    "-q",
+                    "-fsSL",
+                    "--retry",
+                    "4",
+                    "--max-time",
+                    "180",
+                    host + p,
+                    "-o",
+                    tmp,
+                ],
+                check=False,
+            )
+            if result.returncode == 0 and verified(tmp):
+                tmp.replace(f)
+                return
+        raise RuntimeError(f"Could not download and verify {p}")
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
-with concurrent.futures.ThreadPoolExecutor(8) as pool:
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
     list(pool.map(fetch, json.loads(pathlib.Path("tree.json").read_text())["tree"]))
