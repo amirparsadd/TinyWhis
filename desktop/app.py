@@ -10,15 +10,15 @@ from pathlib import Path
 from queue import Full, Queue
 from threading import Thread
 
-import local_models
 import sounddevice as sd
 import wx
 import wx.adv
 import wx.svg
 from pynput import keyboard
-from translations import FA
 
+import local_models
 import target
+from translations import FA
 
 root = Path(__file__).resolve().parents[1]
 engine = root / "target/release" / ("tinywhis.exe" if os.name == "nt" else "tinywhis")
