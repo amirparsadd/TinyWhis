@@ -1,37 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TinyWhis · Offline dictation for Mac</title>
-<meta name="description" content="Hold Fn to dictate in English or Persian. TinyWhis types directly into your Mac apps and runs offline.">
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>TinyWhis · Offline dictation for Mac</title>
+  <meta name="description" content="Hold Fn to speak. Release to type directly into your apps.">
+  <link rel="alternate" hreflang="fa" href="fa.html">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><strong><img src="mark.svg" width="38" height="38" alt="">TinyWhis</strong>
-<a href="https://github.com/amirparsadd/TinyWhis">GitHub ↗</a></header>
-<main>
-<section>
-<h1>Speak, then<br>let go<span>.</span></h1>
-<p>Hold <kbd>Fn</kbd> and speak. Release to type in your Mac apps. English and Persian work offline, right out of the box.</p>
-<a class="primary" href="https://github.com/amirparsadd/TinyWhis/releases">Get the preview <span aria-hidden="true">↓</span></a>
-<small>Apple silicon · macOS 14+ · Not notarized</small>
-</section>
-<figure>
-<figcaption>Dictation example</figcaption>
-<div class="wave" aria-hidden="true"></div>
-<div class="example">
-<p>See you soon <em>heart emoji</em></p>
-<b>See you soon ❤️</b>
-</div>
-<div class="example" lang="fa" dir="rtl">
-<p>به زودی می‌بینمت <em>ایموجی قلب</em></p>
-<b>به زودی می‌بینمت ❤️</b>
-</div>
-</figure>
-</main>
-<footer><span>Free software · <a href="https://github.com/amirparsadd/TinyWhis/blob/main/LICENSE">GPL v3 or later</a></span>
-<a href="https://github.com/amirparsadd/TinyWhis#privacy">Privacy</a>
-<a href="https://github.com/amirparsadd/TinyWhis#windows-and-linux-x11">Windows &amp; Linux (experimental)</a></footer>
-</body></html>
+  <header>
+    <div class="brand" dir="ltr"><img src="mark.svg" width="36" height="36" alt=""><img class="name" src="wordmark.svg" alt="TinyWhis" width="110" height="30"></div>
+    <nav>
+      <a href="https://github.com/amirparsadd/TinyWhis">GitHub</a>
+      <a class="locale" lang="fa" hreflang="fa" href="fa.html">
+        <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="10" cy="10" r="8.5"/><ellipse cx="10" cy="10" rx="3.6" ry="8.5"/><path d="M1.5 10h17"/></svg>
+        فارسی
+      </a>
+    </nav>
+  </header>
+  <main>
+    <h1>Offline dictation for Mac</h1>
+    <p>Hold <kbd>Fn</kbd> to speak. Release to type directly into your apps.<br> English and Persian work offline, right out of the box.</p>
+    <a class="download" href="https://github.com/amirparsadd/TinyWhis/releases/download/v0.1.2/TinyWhis-macOS.zip">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+      Download for Mac
+    </a>
+    <div class="version"><a href="https://github.com/amirparsadd/TinyWhis/releases/tag/v0.1.2">Preview <bdi>v0.1.2</bdi></a> · <bdi>macOS 14+</bdi> · Apple silicon</div>
+    <figure>
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="en-dark.png">
+        <img src="en-light.png" alt="TinyWhis showing a dictated question in the practice field" width="1560" height="1060">
+      </picture>
+    </figure>
+    <section>
+      <h2>Before you open it</h2>
+      <p>This preview hasn’t been notarized by Apple. macOS may block it. Check the <a href="https://github.com/amirparsadd/TinyWhis/releases/tag/v0.1.2">download checksum</a> or <a href="https://github.com/amirparsadd/TinyWhis#build-and-run">build from source</a>.</p>
+      <p>Move TinyWhis to Applications. Allow Microphone so it can hear you and Accessibility so it can type into the field you’re using.</p>
+    </section>
+  </main>
+  <footer>
+    <a href="https://github.com/amirparsadd/TinyWhis/blob/main/LICENSE">GPL v3 or later</a>
+    <a href="https://github.com/amirparsadd/TinyWhis#privacy">Privacy</a>
+    <a href="https://github.com/amirparsadd/TinyWhis#windows-and-linux-x11">Windows &amp; Linux</a>
+  </footer>
+</body>
+</html>
