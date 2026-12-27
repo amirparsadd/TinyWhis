@@ -83,3 +83,4 @@ FA.update(
         "Choose a spoken language if detection stalls.": "اگر زبان تشخیص داده نشد، زبان گفتار را انتخاب کنید.",
     }
 )
+FA["Pause / resume"] = "مکث یا ادامه"

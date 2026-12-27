@@ -36,7 +36,7 @@ struct LibraryTools:View {
   var body:some View {
     HStack {
       if let error=app.libraryErrors[snippet] {
-        Text(error).lineLimit(2).foregroundStyle(.red)
+        Text("Cannot read this library. The original file is untouched.").help(error).lineLimit(2).foregroundStyle(.red)
         Button("Reveal") {NSWorkspace.shared.activateFileViewerSelecting([url])}
         Button("Retry") {app.loadLibrary()}
       } else {

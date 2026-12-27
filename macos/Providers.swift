@@ -107,7 +107,7 @@ struct ProviderSettings: View {
       if !setup.message.isEmpty {
         HStack {
           if setup.working { ProgressView().controlSize(.small) }
-          Text(setup.message).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+          Text(L(setup.message)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
           Spacer()
           if setup.working {
             Button("Cancel") { setup.cancel() }
@@ -131,7 +131,7 @@ struct ProviderSettings: View {
         Text("Enter a model ID and a port from 1 to 65535.").foregroundStyle(.orange)
       }
       ModelDiscovery(speech: speech, port: port.wrappedValue, model: model).id(port.wrappedValue)
-      Text(help).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      Text(L(help)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }.padding(.horizontal, 16).padding(.bottom, 14)
   }
 }

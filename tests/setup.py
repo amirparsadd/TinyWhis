@@ -44,6 +44,7 @@ with (
     d = pathlib.Path(tmp)
     (d / "main.swift").write_text(
         """import SwiftUI
+import AppKit
 let dictionary = URL(fileURLWithPath:FileManager.default.currentDirectoryPath + "/dictionary.txt")
 MainActor.assumeIsolated {
 let defs = UserDefaults(suiteName: UUID().uuidString)!
@@ -91,6 +92,7 @@ print("Download, hash mismatch, cache, cancellation, Ollama pull and reuse passe
             + "-apple-macosx14.0",
             root / "Providers.swift",
             root / "Style.swift",
+            root / "Preferences.swift",
             root / "ModelSetup.swift",
             d / "main.swift",
             "-o",
