@@ -13,7 +13,7 @@ extension App {
         }
         return Entry(name: parts[0], content: parts.dropFirst().joined(separator: "\n"))
       }
-    } catch { libraryErrors[false] = error.localizedDescription }
+    } catch { libraryErrors[false] = libraryFailure(error) }
     do {
       snippets = []
       if FileManager.default.fileExists(atPath: snippetsURL.path) {
@@ -22,7 +22,7 @@ extension App {
         snippets = saved.map { Entry(name: $0.key, content: $0.value) }.sorted { $0.name < $1.name }
       }
     } catch {
-      libraryErrors[true] = error.localizedDescription
+      libraryErrors[true] = libraryFailure(error)
     }
   }
   func update(_ entry: Entry, snippet: Bool, remove: Bool) throws {

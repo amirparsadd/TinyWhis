@@ -330,6 +330,9 @@ class Window(wx.Frame):
         self.notice = ""
         self.render_models()
 
+    def failure(self, detail, fallback):
+        return FA.get(str(detail), FA[fallback]) if self.fa else str(detail)
+
     def tr(self, text):
         return FA.get(text, text) if self.fa else text
 
@@ -528,7 +531,12 @@ class Window(wx.Frame):
             try:
                 check = subprocess.run([engine, "--check", f.name], capture_output=True)
                 if check.returncode:
-                    wx.MessageBox(check.stderr.decode(), self.tr("Check dictionary"))
+                    wx.MessageBox(
+                        self.failure(
+                            check.stderr.decode(errors="replace"), "Check dictionary"
+                        ),
+                        self.tr("Check dictionary"),
+                    )
                     return
                 os.replace(f.name, words)
                 self.entries = items
@@ -537,7 +545,10 @@ class Window(wx.Frame):
             finally:
                 Path(f.name).unlink(missing_ok=True)
         except OSError as err:
-            wx.MessageBox(str(err), self.tr("Dictionary error"))
+            wx.MessageBox(
+                self.failure(err, "Check the file format and folder permissions."),
+                self.tr("Dictionary error"),
+            )
 
     def finish(self):
         if self.recording:
@@ -566,7 +577,8 @@ class Window(wx.Frame):
                 self.literal = False
             except Exception as err:
                 wx.MessageBox(
-                    str(err), self.tr("Check microphone access and try again.")
+                    self.failure(err, "Check microphone access and try again."),
+                    "TinyWhis",
                 )
                 return
             self.timeout.Start(300000)
@@ -643,11 +655,15 @@ class Window(wx.Frame):
         if session is not self.session:
             return
         if "warning" in msg:
-            self.notice = msg["warning"]
+            self.notice = self.failure(
+                msg["warning"], "Check the language and formatting settings."
+            )
             self.render_models()
         elif "error" in msg:
             self.cancel()
-            self.status.Label = self.tr(msg["error"])
+            self.status.Label = self.failure(
+                msg["error"], "Unable to decode. Check models and dictionary."
+            )
         elif "peak" in msg:
             self.meter.Value = min(100, int(150 * msg["peak"] ** 0.5))
         elif "partial" in msg:
@@ -673,7 +689,12 @@ class Window(wx.Frame):
                     return
                 inserted = target.insert(self.destination, msg["final"])
             except Exception as err:
-                self.recover(msg["final"], str(err))
+                self.recover(
+                    msg["final"],
+                    self.failure(
+                        err, "Insertion interrupted. Check the original field."
+                    ),
+                )
                 return
             if inserted:
                 self.reset(self.tr("Inserted"))

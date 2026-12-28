@@ -34,7 +34,7 @@ final class MicrophoneTest: ObservableObject {
       timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
         self?.stop()
       }
-    } catch { stop(); message = error.localizedDescription }
+    } catch { stop(); message = localizedFailure(error.localizedDescription, fallback:"Check microphone access and the selected input device.") }
   }
 
   static func summary(_ peaks: [Double]) -> String {

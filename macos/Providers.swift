@@ -89,7 +89,7 @@ struct ProviderSettings: View {
         Image(systemName:icon).foregroundStyle(ice).frame(width:20)
         Text(LocalizedStringKey(title))
         Spacer()
-        Picker(title, selection:Binding(get:{ setup.choice },set:{ setup.select($0) })) {
+        Picker(L(title), selection:Binding(get:{ setup.choice },set:{ setup.select($0) })) {
           Text(LocalizedStringKey(standard)).tag("")
           if setup.speechProvider {
             ForEach(WhisperWeights.catalog, id: \.name) { item in
@@ -101,8 +101,8 @@ struct ProviderSettings: View {
             }
           }
           Divider()
-          Text("Custom " + alternative + " server…").tag("custom")
-        }.labelsHidden().frame(width:246)
+          Text(String(format:L("Custom %@ server…"),alternative)).tag("custom")
+        }.labelsHidden().accessibilityLabel(Text(LocalizedStringKey(title))).frame(width:246)
       }
       if !setup.message.isEmpty {
         HStack {
@@ -174,7 +174,7 @@ struct ModelDiscovery: View {
         }
       }
       if !result.isEmpty {
-        Text(result).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(L(result)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
     }
   }

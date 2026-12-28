@@ -37,6 +37,7 @@ struct SettingsView: View {
   @ObservedObject var app: App
   @AppStorage("interfaceLocale") private var interfaceLocale = ""
   @State var page = Page.home
+  @AccessibilityFocusState private var headingFocused: Bool
   @AppStorage("noClipboard") private var noClipboard = false
   @AppStorage("literalApps") private var literalApps = ""
   @State private var search = ""
@@ -77,6 +78,8 @@ struct SettingsView: View {
               in: RoundedRectangle(cornerRadius: 10)
             ).contentShape(Rectangle())
           }.buttonStyle(.plain).foregroundStyle(page == p ? ice : Color.primary)
+            .accessibilityLabel(Text(LocalizedStringKey(p.rawValue)))
+            .accessibilityIdentifier("nav."+p.rawValue)
             .accessibilityAddTraits(page == p ? .isSelected : [])
         }
         Spacer()
@@ -91,14 +94,14 @@ struct SettingsView: View {
       Divider()
       VStack(alignment: .leading, spacing: 22) {
         HStack {
-          Text(LocalizedStringKey(page.rawValue)).font(.system(size: 27, weight: .semibold)).tracking(-0.8)
+          Text(LocalizedStringKey(page.rawValue)).accessibilityAddTraits(.isHeader).accessibilityFocused($headingFocused).font(.system(size: 27, weight: .semibold)).tracking(-0.8)
           if page == .home {
             Spacer()
             Button { page = .preferences } label: {
               Label(whisper ? "Local Whisper" : "TinyASR", systemImage: "cpu")
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(ice)
                 .padding(.vertical, 7)
-            }.buttonStyle(.plain).help("Change model providers")
+            }.buttonStyle(.plain).accessibilityLabel("Change model providers").help("Change model providers")
           }
           if page != .home { Spacer() }
           if page == .dictionary || page == .snippets {
@@ -138,7 +141,7 @@ struct SettingsView: View {
       ) { item in
         Button("Remove", role: .destructive) {
           do { try app.update(item, snippet: page == .snippets, remove: true) } catch let e {
-            error = e.localizedDescription
+            error = libraryFailure(e)
           }
         }
         Button("Cancel", role: .cancel) {}
@@ -150,6 +153,9 @@ struct SettingsView: View {
       ) { _ in
         app.refreshAccess()
         mic = AVCaptureDevice.authorizationStatus(for: .audio)
+      }
+      .onChange(of: page) {
+        headingFocused = true
       }
       .onChange(of: app.showMicTest) {
         if app.showMicTest {
@@ -259,7 +265,7 @@ struct SettingsView: View {
           Text("System").tag("")
           Text("English").tag("en")
           Text("فارسی").tag("fa")
-        }.labelsHidden().frame(width:170)
+        }.labelsHidden().accessibilityLabel("Interface language").frame(width:170)
       }
       Text("Recording").font(.headline).padding(.top, 12)
       SettingRow {
@@ -272,14 +278,14 @@ struct SettingsView: View {
         Spacer()
         Picker("Dictation key", selection: $app.shortcut) {
           ForEach(Shortcut.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-        }.labelsHidden().frame(width: 170)
+        }.labelsHidden().accessibilityLabel("Dictation key").frame(width: 170)
       }
       SettingRow {
         Text("Activation")
         Spacer()
         Picker("Activation", selection: $app.activation) {
           ForEach(Activation.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-        }.labelsHidden().frame(width: 170)
+        }.labelsHidden().accessibilityLabel("Activation").frame(width: 170)
       }
       SettingRow {
         Toggle("Type live in the focused field", isOn: $app.liveTyping).toggleStyle(.switch).disabled(whisper)
@@ -294,7 +300,7 @@ struct SettingsView: View {
         Spacer()
         Picker("Overlay size", selection: $app.overlaySize) {
           ForEach(OverlaySize.allCases, id: \.self) { size in Text(LocalizedStringKey(size.rawValue)).tag(size) }
-        }.labelsHidden().pickerStyle(.segmented).frame(width: 218)
+        }.labelsHidden().accessibilityLabel("Overlay size").pickerStyle(.segmented).frame(width: 218)
       }
       SettingRow {
         Text("Spoken language")
@@ -376,7 +382,7 @@ struct SettingsView: View {
                       .foregroundStyle(.secondary).lineLimit(1)
                   }
                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-              }.buttonStyle(.plain)
+              }.buttonStyle(.plain).accessibilityLabel(L("Edit") + " " + item.name)
               Menu {
                 Button("Compare") { compare(item.name,item.content) }
                 Button("Edit") { editingSnippet = snippet; edit = item }
@@ -402,10 +408,10 @@ struct EntryEditor: View {
     VStack(alignment: .leading, spacing: 14) {
       Text(snippet ? "Snippet" : "Dictionary word").font(.title2.bold())
       Text(snippet ? "Spoken phrase" : "Preferred spelling").fontWeight(.medium)
-      TextField(snippet ? "Spoken phrase" : "Preferred spelling", text: $entry.name).labelsHidden().textFieldStyle(.roundedBorder).controlSize(.large).focused(
+      TextField(snippet ? "Spoken phrase" : "Preferred spelling", text: $entry.name).labelsHidden().accessibilityLabel(Text(LocalizedStringKey(snippet ? "Spoken phrase" : "Preferred spelling"))).textFieldStyle(.roundedBorder).controlSize(.large).focused(
         $focus)
       Text(snippet ? "Insert this text" : "Other spellings · Optional").fontWeight(.medium)
-      TextEditor(text: $entry.content).accessibilityLabel(snippet ? "Insert this text" : "Other spellings").scrollContentBackground(.hidden).padding(9).frame(height: 92)
+      TextEditor(text: $entry.content).accessibilityLabel(Text(LocalizedStringKey(snippet ? "Insert this text" : "Other spellings"))).scrollContentBackground(.hidden).padding(9).frame(height: 92)
         .background(paper, in: RoundedRectangle(cornerRadius: 9))
       if !snippet { Text("Enter one spelling per line.").foregroundStyle(.secondary) }
       if !error.isEmpty { Text(error).foregroundStyle(.red) }
@@ -416,7 +422,7 @@ struct EntryEditor: View {
           do {
             try save(entry)
             dismiss()
-          } catch let e { error = e.localizedDescription }
+          } catch let e { error = libraryFailure(e) }
         }.keyboardShortcut(.defaultAction).disabled(
           entry.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }

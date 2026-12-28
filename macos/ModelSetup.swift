@@ -119,7 +119,7 @@ enum ModelFiles {
           }
           if !(await ModelFiles.valid(weights.file, sha: weights.sha)) {
             try Task.checkCancellation()
-            message = "Downloading Whisper · " + weights.size
+            message = L("Downloading") + " Whisper · " + weights.size
             try await ModelFiles.download(modelBase + weights.filename,
               to:weights.file, sha:weights.sha)
           }
@@ -134,7 +134,7 @@ enum ModelFiles {
         guard !Task.isCancelled else { return }
         cancel()
         failedChoice=name
-        message = error.localizedDescription
+        message = localizedFailure(error.localizedDescription, fallback:"Model setup failed. Check the connection and available disk space.")
       }
       working = false
     }
@@ -189,7 +189,7 @@ enum ModelFiles {
     try Task.checkCancellation()
     if installed.contains(name) { return }
     guard Self.models.contains(name) else { throw URLError(.fileDoesNotExist) }
-    message = "Downloading " + name + "…"
+    message = L("Downloading") + " " + name + "…"
     var pull = request("pull")
     pull.httpMethod = "POST"
     pull.timeoutInterval = 180
@@ -204,7 +204,7 @@ enum ModelFiles {
         throw NSError(domain:"Ollama",code:1,userInfo:[NSLocalizedDescriptionKey:error])
       }
       if let total = row["total"] as? Double, total > 0, let done = row["completed"] as? Double {
-        message = "Downloading \(name) · \(Int(100 * done / total))%"
+        message = L("Downloading") + " \(name) · \(Int(100 * done / total))%"
       }
     }
     try await discover()

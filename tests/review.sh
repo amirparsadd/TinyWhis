@@ -20,11 +20,14 @@ testApp.busy = false
 for lang in ["en","fa"] {
  UserDefaults.standard.set(lang, forKey:"interfaceLocale")
  testApp.trial = lang == "en" ? "Can you send the draft to the team by Friday?" : "می‌تونی پیش‌نویس رو تا جمعه برای تیم بفرستی؟"
+ let failure = localizedFailure("untranslated provider detail", fallback:"Download failed. Retry.")
+ precondition(failure == (lang == "fa" ? "دریافت ناموفق بود. دوباره تلاش کنید." : "untranslated provider detail"))
+ for width in [780,1100] {
  for page in Page.allCases {
   let host = NSHostingController(rootView: SettingsView(app:testApp,page:page))
   let w = NSWindow(contentViewController:host)
   let v = host.view
-  w.setContentSize(NSSize(width:780,height:530))
+  w.setContentSize(NSSize(width:CGFloat(width),height:width == 780 ? 530 : 760))
   w.alphaValue = 0
   for mode in [NSAppearance.Name.aqua, .darkAqua] {
    w.appearance = NSAppearance(named:mode)
@@ -32,12 +35,14 @@ for lang in ["en","fa"] {
    precondition(!w.isVisible)
    v.layoutSubtreeIfNeeded()
    let rect = v.bounds
+   precondition(abs(rect.width - CGFloat(width)) < 1)
    let bmp = v.bitmapImageRepForCachingDisplay(in:rect)!
    v.cacheDisplay(in:rect,to:bmp)
-   let name = lang + "-" + page.rawValue + (mode == .aqua ? "-light" : "-dark")
+   let name = lang + "-" + page.rawValue + (width == 780 ? "" : "-large") + (mode == .aqua ? "-light" : "-dark")
    try! bmp.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:name+".png"))
   }
   precondition(!w.isVisible)
+ }
  }
 }
 SWIFT

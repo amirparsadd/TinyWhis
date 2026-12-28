@@ -278,7 +278,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         lastBuffer=ProcessInfo.processInfo.systemUptime
         paused=false
         status="Listening…"
-      } catch { fail(error.localizedDescription) }
+      } catch { fail(localizedFailure(error.localizedDescription, fallback:"Check microphone access and the selected input device.")) }
     } else {
       capture.audio.pause()
       paused=true
@@ -461,7 +461,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         self.forceReview = true
         self.finish()
       }
-    } catch { fail(error.localizedDescription) }
+    } catch { fail(localizedFailure(error.localizedDescription, fallback:"Check microphone access and the selected input device.")) }
   }
   func receive(_ data: [String: Any]) {
     if let peak = data["inputPeak"] as? Double {
@@ -475,7 +475,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       if warning.contains("detection stalls") {forceReview=true;status=warning}
     }
     if let msg = data["error"] as? String {
-      fail(msg)
+      fail(localizedFailure(msg, fallback:"Dictation failed. Check the microphone and language pack."))
       return
     }
     if let peaks = data["peaks"] as? [Double], listening {
@@ -509,7 +509,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         self.usage.record(data, inserted: inserted)
         if inserted {
           self.status = "Inserted"
-          if let warning = self.providerWarning { self.notice(warning) }
+          if let warning = self.providerWarning { self.notice(localizedFailure(warning, fallback:"Check the language and formatting settings.")) }
           self.result = ""
           return
         }

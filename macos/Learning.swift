@@ -94,7 +94,7 @@ extension App {
       try update(item, snippet: false, remove: false)
       pendingCorrections.removeAll { $0.from.lowercased() == edit.from.lowercased() }
       notice("Spelling added to Dictionary")
-    } catch { notice(error.localizedDescription) }
+    } catch { notice(libraryFailure(error)) }
   }
 
   func observeInsertion(_ text: String, in field: Target, previous: Int?) {

@@ -19,5 +19,14 @@ fa = set(
         re.M,
     )
 )
+# Cover generated status messages, fallback errors and both server discovery paths.
+for file in root.glob("*.swift"):
+    source = file.read_text(encoding="utf-8")
+    keys.update(
+        re.findall(
+            r'(?:fallback:\s*|problem\(|(?:warning|result|message)\s*=\s*|\["error":\s*)"([^"\\]+)"(?!\s*\+)',
+            source,
+        )
+    )
 missing = keys - fa - {"English", "فارسی", "TinyWhis", "TinyASR", "Whisper", "Ollama"}
 assert not missing, sorted(missing)

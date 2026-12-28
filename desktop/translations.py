@@ -84,3 +84,13 @@ FA.update(
     }
 )
 FA["Pause / resume"] = "مکث یا ادامه"
+FA.update(
+    {
+        "Check the file format and folder permissions.": "قالب فایل و دسترسی به پوشه را بررسی کنید.",
+        "Check the language and formatting settings.": "تنظیمات زبان و ویرایش متن را بررسی کنید.",
+        "Dictionary unavailable. Check your library.": "واژه‌نامه در دسترس نیست. فایل آن را بررسی کنید.",
+        "Snippets unavailable. Check your library.": "متن‌های آماده در دسترس نیستند. فایل آن‌ها را بررسی کنید.",
+        "Selected language is not installed": "زبان انتخابی نصب نشده است.",
+        "Language not detected. Choose a spoken language.": "زبان تشخیص داده نشد. زبان گفتار را انتخاب کنید.",
+    }
+)

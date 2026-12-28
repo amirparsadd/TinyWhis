@@ -32,7 +32,7 @@ final class Usage: ObservableObject {
       if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.removeItem(at:file) }
       ledger=Ledger()
       warning=""
-    } catch { warning=error.localizedDescription }
+    } catch { warning=localizedFailure(error.localizedDescription, fallback:"Unable to clear usage totals.") }
   }
   var total: Totals {
     ledger.days.values.flatMap { $0.values }.reduce(into: Totals()) { $0.add($1) }
@@ -122,7 +122,7 @@ final class Downloads: ObservableObject {
       let started=DispatchQueue.main.sync { () -> Bool in
         guard self.tasks[file] === task else {return false}
         do {try task.run(); self.progress[file]="0 MB"; return true}
-        catch {self.cancel(file); self.failure=error.localizedDescription;return false}
+        catch {self.cancel(file); self.failure=localizedFailure(error.localizedDescription, fallback:"Download failed. Retry.");return false}
       }
       guard started else {return}
       var buffer=Data()
@@ -169,7 +169,7 @@ struct Languages: View {
         LanguagePicker(store: store, selection: $selection)
       }
       TextField("Find a language", text: $query).textFieldStyle(.roundedBorder).controlSize(.large)
-      if !store.failure.isEmpty { Text(store.failure).foregroundStyle(.red) }
+      if !store.failure.isEmpty { Text(L(store.failure)).foregroundStyle(.red) }
       let codes = store.mapping.keys.filter {
         query.isEmpty || name($0).localizedCaseInsensitiveContains(query)
           || $0.localizedCaseInsensitiveContains(query)
@@ -233,7 +233,7 @@ struct Advanced: View {
             Button("Cancel",role:.cancel){}
           }
         }
-        if !usage.warning.isEmpty { Text(usage.warning).foregroundStyle(.red) }
+        if !usage.warning.isEmpty { Text(L(usage.warning)).foregroundStyle(.red) }
         VStack(spacing: 11) {
           line("Speech recognition", ModelSettings().whisper ? "Local Whisper" : "TinyASR · INT4")
           line("Last model", usage.ledger.lastModel ?? "No dictations yet")
@@ -287,7 +287,7 @@ struct LanguagePicker: View {
       ForEach(installedCodes, id: \.self) { code in
         Text(locale.localizedString(forIdentifier: code) ?? code).tag(code)
       }
-    }.labelsHidden().frame(width: 162)
+    }.labelsHidden().accessibilityLabel("Spoken language").frame(width: 162)
   }
 }
 
@@ -328,7 +328,7 @@ private struct OptionalDownloads: View {
         Button("Remove",role:.destructive) {
           guard !locked(file) else {return}
           do { try FileManager.default.removeItem(at:file); store.scan(); refresh() }
-          catch { self.error = error.localizedDescription }
+          catch { self.error = localizedFailure(error.localizedDescription, fallback:"Unable to remove the download. Check folder permissions.") }
         }
         Button("Cancel",role:.cancel){}
       } message: { file in Text(file.lastPathComponent + " · " + store.names(file.lastPathComponent)) }

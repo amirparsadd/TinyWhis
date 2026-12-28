@@ -135,7 +135,9 @@ class AudioSettings(wx.Dialog):
             )
             self.test.start()
         except Exception as err:
-            wx.MessageBox(str(err))
+            wx.MessageBox(
+                self.owner.failure(err, "Check microphone access and try again.")
+            )
 
     def describe(self, event=None):
         file = PACKS.get(self.language.StringSelection)

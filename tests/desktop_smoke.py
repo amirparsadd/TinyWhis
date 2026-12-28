@@ -26,6 +26,13 @@ class Input:
 
 app = wx.App()
 window = client.Window()
+window.fa = True
+assert (
+    window.failure("unknown English server error", "Check dictionary")
+    == "واژه‌نامه را بررسی کنید"
+)
+window.fa = False
+assert window.failure("network error", "Check dictionary") == "network error"
 window.Show()
 editor = wx.Frame(None, title="Disposable editor")
 field = wx.TextCtrl(editor)

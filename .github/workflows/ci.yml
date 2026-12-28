@@ -59,7 +59,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           bash tests/review.sh
-          test "$(find build/native-tests -name '*.png' | wc -l)" -eq 24
+          test "$(find build/native-tests -name '*.png' | wc -l)" -eq 48
           ! cmp -s build/native-tests/en-Dictation-light.png build/native-tests/en-Dictation-dark.png
       - name: Sign and notarize Mac release
         if: runner.os == 'macOS' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.NOTARIZE == 'true'

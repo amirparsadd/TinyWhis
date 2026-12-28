@@ -55,7 +55,7 @@ struct LibraryTools:View {
             guard alert.runModal() == .alertSecondButtonReturn else {return}
             var updated=item
             updated.content=values.joined(separator:"\n")
-            do {try app.update(updated,snippet:false,remove:false)} catch {NSAlert(error:error).runModal()}
+            do {try app.update(updated,snippet:false,remove:false)} catch {libraryAlert(error)}
           }
         }
         Button("Import") {
@@ -67,7 +67,7 @@ struct LibraryTools:View {
           panel.nameFieldStringValue=url.lastPathComponent
           if panel.runModal() == .OK,let dest=panel.url {
             do {try Data(contentsOf:url).write(to:dest,options:.atomic)}
-            catch {NSAlert(error:error).runModal()}
+            catch {libraryAlert(error)}
           }
         }
       }
@@ -111,6 +111,6 @@ struct LibraryTools:View {
       if snippet {try data.write(to:url,options:.atomic)}
       else {try saveWords(String(decoding:data,as:UTF8.self))}
       app.loadLibrary()
-    } catch {NSAlert(error:error).runModal()}
+    } catch {libraryAlert(error)}
   }
 }
