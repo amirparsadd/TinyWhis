@@ -80,6 +80,8 @@ Built-in recognition and formatting work offline without a separate service.
 
 TinyWhis does not save raw recordings or a transcript history. Model downloads contact external hosts. Optional local services receive audio for transcription or text for formatting. Services you configure have their own storage and network policies.
 
+- To place and verify text, TinyWhis reads the focused field locally. Windows can hold the full accessible document in memory to compare the text and selection before and after insertion. On Mac, TinyWhis reads nearby characters and can read the entire field if the editor cannot provide a requested range. This surrounding text is not included in model requests.
+- The Mac practice field keeps its text until you clear it or quit. Closing the window leaves TinyWhis running.
 - macOS stores dictionary entries, snippets and usage totals in `~/Library/Application Support/TinyWhis`. The portable dictionary is in `~/.tinywhis/dictionary.txt`. Saved vocabulary and Mac library backups are plain text. Removing an entry can leave a copy in the previous backup.
 - After an unconfirmed insertion, the Mac app keeps the result in memory for up to five minutes for retry. The portable client displays a recovery dialog until you copy or discard the text.
 - On macOS, opt-in dictionary suggestions inspect recent edits in the same accessible field. Pending suggestions can remain in memory until you quit.

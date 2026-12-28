@@ -97,3 +97,7 @@ html[lang=fa] h2 { letter-spacing: normal }
   .name { filter: brightness(0) invert(1) }
   .brand img:first-child { filter: brightness(1.55) }
 }
+.notice, .caption, .tip { color: var(--muted); font-size: 14px; text-wrap: balance }
+.notice { margin-top: 5px }
+.tip { margin: 20px auto 0; color: var(--ink); line-height: 1.8 }
+.caption { margin-top: 14px }
