@@ -1,6 +1,6 @@
 import AppKit
 let svg = try String(contentsOfFile:"design/tinywhis.svg",encoding:.utf8)
-for point in [16,32,128,256,512] {
+for point in [16,32,128,256] {
   for scale in [1,2] {
     let n=point*scale
     let size=CGFloat(n)/NSScreen.main!.backingScaleFactor

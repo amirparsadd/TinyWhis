@@ -18,7 +18,22 @@ mapping = {
     "sr_latn": "sr-Latn",
 }
 index = {}
-output = bytearray()
+# Store each icon once. Every language has one row per icon, with tab-separated aliases.
+symbols = sorted(set(icons.values()))
+output = bytearray(zlib.compress("\n".join(symbols).encode(), 9))
+
+
+def pack(names):
+    rows = {}
+    for name, icon in sorted(names.items()):
+        rows.setdefault(icon, []).append(name)
+    if rows.keys() - set(symbols):
+        raise ValueError("Unknown emoji")
+    return zlib.compress(
+        "\n".join("\t".join(rows.get(icon, [])) for icon in symbols).encode(), 9
+    )
+
+
 for code in sorted({mapping.get(c, c.split("-")[0]) for c in codes} - {"en"}):
     names = {}
     for root, section in [(base, "annotations"), (derived, "annotationsDerived")]:
@@ -49,9 +64,7 @@ for code in sorted({mapping.get(c, c.split("-")[0]) for c in codes} - {"en"}):
             names[label] = icon
     if not names:
         raise ValueError(f"No labels for {code}")
-    block = zlib.compress(
-        "".join(f"{key}\t{icon}\n" for key, icon in sorted(names.items())).encode(), 9
-    )
+    block = pack(names)
     index[code] = [len(output), len(block)]
     output.extend(block)
 print(len(index), len(output))

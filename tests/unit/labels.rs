@@ -8,7 +8,9 @@ fn every_speech_locale_has_labels() {
             assert!(INDEX.contains_key(locale(lang)), "{lang}");
         }
     }
-    for code in INDEX.keys() {
+    for (code, &(start, len)) in INDEX.iter() {
+        let rows = unpack(&DATA[start..start + len]);
+        assert_eq!(rows.split('\n').count(), ICONS.lines().count(), "{code}");
         assert!(!Labels::load(code).names.is_empty(), "{code}");
     }
 }

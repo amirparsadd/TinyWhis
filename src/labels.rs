@@ -4,6 +4,17 @@ static INDEX: LazyLock<HashMap<String, (usize, usize)>> =
     LazyLock::new(|| serde_json::from_str(include_str!("emoji-locales.json")).unwrap());
 static DATA: &[u8] = include_bytes!("emoji-locales.bin");
 
+// The shared icon list precedes the independently compressed language blocks.
+static ICONS: LazyLock<String> = LazyLock::new(|| unpack(DATA));
+
+fn unpack(block: &[u8]) -> String {
+    let mut rows = String::new();
+    ZlibDecoder::new(block)
+        .read_to_string(&mut rows)
+        .expect("bundled emoji table");
+    rows
+}
+
 fn locale(lang: &str) -> &str {
     match lang {
         "zh-Hant" => "zh-Hant",
@@ -24,15 +35,12 @@ impl Labels {
             ..Default::default()
         };
         if let Some(&(start, len)) = INDEX.get(lang) {
-            let mut rows = String::new();
-            ZlibDecoder::new(&DATA[start..start + len])
-                .read_to_string(&mut rows)
-                .expect("bundled emoji table");
-            labels.names = rows
-                .lines()
-                .filter_map(|line| line.split_once('\t'))
-                .map(|(name, icon)| (name.into(), icon.into()))
-                .collect();
+            let rows = unpack(&DATA[start..start + len]);
+            for (icon, row) in ICONS.lines().zip(rows.split('\n')) {
+                for name in row.split('\t').filter(|name| !name.is_empty()) {
+                    labels.names.insert(name.into(), icon.into());
+                }
+            }
         }
         labels
     }

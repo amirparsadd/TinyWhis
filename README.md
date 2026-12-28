@@ -6,6 +6,10 @@ TinyWhis turns speech into text in the focused field. The Rust engine runs local
 
 The Mac preview targets Apple silicon on macOS 14+. Compare the ZIP with SHA256SUMS before extracting it. Move TinyWhis to Applications. This build is locally signed and not notarized, so macOS may block it. You can also build locally using the steps below.
 
+## Smaller Mac updates
+
+After building the Mac app, run `bash macos/update.sh` to create `build/TinyWhis-Update-macOS.zip`. For an existing installation with matching models, unzip the update and run `Build TinyWhis.command`. It copies the four models from `/Applications/TinyWhis.app` and verifies the reconstructed app’s signature before placing it in the update folder. Quit TinyWhis and move the resulting app into Applications. For a first install or a model change, use the complete download.
+
 ## Build and run
 
 From the repository root, use stable Rust with Cargo (2024 edition), Python 3 and curl. Prepare the pinned sources and bundled models before running Cargo. The first build needs internet access.

@@ -20,7 +20,7 @@ cp vendor/upstream/models/{en-fa.tzf,silero_vad.onnx,tinypar.tpar,tinylid.bin} "
 mkdir -p build/TinyWhis.iconset
 swift - <macos/icon.swift.in
 iconutil -c icns build/TinyWhis.iconset -o "$d/Resources/TinyWhis.icns"
-swiftc -target "$(uname -m)-apple-macosx14.0" -Osize -whole-module-optimization macos/*.swift -o "$d/MacOS/TinyWhis"
+swiftc -target "$(uname -m)-apple-macosx14.0" -Osize -whole-module-optimization -Xlinker -dead_strip macos/*.swift -o "$d/MacOS/TinyWhis"
 strip -x "$d/MacOS/TinyWhis"
 codesign --force --sign - "$d/Resources/engine"
 bash macos/sign.sh "$app"
