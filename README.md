@@ -6,14 +6,6 @@ TinyWhis turns speech into text in the focused field. The Rust engine runs local
 
 The Mac preview targets Apple silicon on macOS 14+. Compare the ZIP with SHA256SUMS before extracting it. Move TinyWhis to Applications. This build is locally signed and not notarized, so macOS may block it. You can also build locally using the steps below.
 
-## TinyWhis Mini for macOS
-
-Mini uses Apple Speech with on-device recognition required. It bundles no speech models. macOS may need to download language data. Choose a supported spoken language under Languages. For Persian dictation, automatic language detection, Whisper or Ollama, use the full app.
-
-With Xcode and its command line tools installed, run `bash macos/mini.sh` from the repository root. This produces `build/TinyWhis-Mini-macOS.zip` without the Rust or model preparation steps. Run `bash tests/mini.sh` to check the archive and speech configuration.
-
-Quit the full app before starting Mini so only one app handles the dictation key. Mini keeps separate preferences and dictionaries. Allow Speech Recognition, Microphone and Accessibility for Mini.
-
 ## Build and run
 
 From the repository root, use stable Rust with Cargo (2024 edition), Python 3 and curl. Prepare the pinned sources and bundled models before running Cargo. The first build needs internet access.

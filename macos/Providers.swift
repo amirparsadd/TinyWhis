@@ -1,4 +1,3 @@
-#if !MINI
 import SwiftUI
 
 struct ModelSettings {
@@ -202,5 +201,3 @@ struct ModelDiscovery: View {
     } catch { result = "Couldn’t reach the local server. Check the port and try again." }
   }
 }
-
-#endif

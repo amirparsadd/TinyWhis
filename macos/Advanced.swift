@@ -56,7 +56,6 @@ final class Usage: ObservableObject {
     }
   }
 }
-#if !MINI
 final class Downloads: ObservableObject {
   let folder = dictionary.deletingLastPathComponent().appendingPathComponent("models")
   let bundled = resources.appendingPathComponent("models")
@@ -206,7 +205,6 @@ struct Languages: View {
     }.onAppear { store.scan() }
   }
 }
-#endif
 struct Advanced: View {
   @ObservedObject var usage: Usage
   @ObservedObject var downloads: Downloads
@@ -237,9 +235,6 @@ struct Advanced: View {
         }
         if !usage.warning.isEmpty { Text(L(usage.warning)).foregroundStyle(.red) }
         VStack(spacing: 11) {
-          #if MINI
-          line("Speech recognition", "Apple Speech")
-          #else
           line("Speech recognition", ModelSettings().whisper ? "Local Whisper" : "TinyASR · INT4")
           line("Last model", usage.ledger.lastModel ?? "No dictations yet")
           line(
@@ -247,12 +242,9 @@ struct Advanced: View {
             "TinyLID · " + L("Installed packs") + " " + String(downloads.installed.count))
           line("Speech detection", "Silero VAD")
           line("Punctuation", ModelSettings().ollama ? "Local Ollama" : "Built-in")
-          #endif
           line("Audio input", "16 kHz · mono")
         }.padding(16).surface()
-        #if !MINI
         OptionalDownloads(app:app,store:downloads)
-        #endif
         Text("When enabled, edits after dictation appear privately in Dictionary until you quit.").foregroundStyle(.secondary)
         if app.learning {TextField("Excluded apps · comma-separated bundle IDs",text:$excludedApps)}
         Toggle("Suggest dictionary entries after edits", isOn: $app.learning).toggleStyle(.switch)
@@ -283,23 +275,15 @@ struct LanguagePicker: View {
   @ObservedObject var store: Downloads
   @Binding var selection: String
   private var installedCodes: [String] {
-    #if MINI
-    store.codes.sorted {
-      (locale.localizedString(forIdentifier: $0) ?? $0) < (locale.localizedString(forIdentifier: $1) ?? $1)
-    }
-    #else
     store.mapping.compactMap { store.installed.contains($0.value) ? $0.key : nil }.sorted {
       let a = locale.localizedString(forIdentifier: $0) ?? $0
       let b = locale.localizedString(forIdentifier: $1) ?? $1
       return a.compare(b, options: .caseInsensitive, locale: locale) == .orderedAscending
     }
-    #endif
   }
   var body: some View {
     Picker("Spoken language", selection: $selection) {
-      #if !MINI
       Text("Automatic").tag("")
-      #endif
       ForEach(installedCodes, id: \.self) { code in
         Text(locale.localizedString(forIdentifier: code) ?? code).tag(code)
       }
@@ -307,7 +291,6 @@ struct LanguagePicker: View {
   }
 }
 
-#if !MINI
 private struct OptionalDownloads: View {
   @ObservedObject var app: App
   @ObservedObject var store: Downloads
@@ -351,5 +334,3 @@ private struct OptionalDownloads: View {
       } message: { file in Text(file.lastPathComponent + " · " + store.names(file.lastPathComponent)) }
   }
 }
-
-#endif

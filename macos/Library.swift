@@ -97,15 +97,11 @@ struct SettingsView: View {
           Text(LocalizedStringKey(page.rawValue)).accessibilityAddTraits(.isHeader).accessibilityFocused($headingFocused).font(.system(size: 27, weight: .semibold)).tracking(-0.8)
           if page == .home {
             Spacer()
-            #if MINI
-            Label("Apple Speech", systemImage: "cpu").foregroundStyle(ice)
-            #else
             Button { page = .preferences } label: {
               Label(whisper ? "Local Whisper" : "TinyASR", systemImage: "cpu")
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(ice)
                 .padding(.vertical, 7)
             }.buttonStyle(.plain).accessibilityLabel("Change model providers").help("Change model providers")
-            #endif
           }
           if page != .home { Spacer() }
           if page == .dictionary || page == .snippets {
@@ -213,9 +209,6 @@ struct SettingsView: View {
         }
       }.padding(16).surface()
     }
-    #if MINI
-    SpeechPermission()
-    #endif
     if mic != .authorized {
       SettingRow {
         Image(systemName: "mic")
@@ -313,15 +306,11 @@ struct SettingsView: View {
         Text("Spoken language")
         Spacer()
         LanguagePicker(store: app.downloads, selection: $app.language)
-        #if !MINI
         Button("Downloads") { page = .languages }
-        #endif
       }
-      #if !MINI
       Text("Automatic detection uses your installed languages.").foregroundStyle(.secondary)
       Divider().padding(.vertical, 8)
       ProviderSettings()
-      #endif
       SettingRow {
         Text("Usage and learning")
         Spacer()

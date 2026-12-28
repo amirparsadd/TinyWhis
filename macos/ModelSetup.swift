@@ -1,4 +1,3 @@
-#if !MINI
 import SwiftUI
 import CryptoKit
 
@@ -214,5 +213,3 @@ enum ModelFiles {
   static let models = ["qwen3:0.6b","qwen3:1.7b","qwen3:4b"]
   func stop() { job?.cancel(); if server?.isRunning == true { server?.terminate() } }
 }
-
-#endif
