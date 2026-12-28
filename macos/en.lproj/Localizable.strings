@@ -59,7 +59,6 @@
 "Download failed. Retry." = "Download failed. Retry.";
 "Draft may remain. Check the original field." = "Draft may remain. Check the original field.";
 "Drag TinyWhis to Accessibility" = "Drag TinyWhis to Accessibility";
-"Electron editors use the clipboard. If disabled, copy the result manually." = "Electron editors use the clipboard. If disabled, copy the result manually.";
 "Enable Microphone in TinyWhis to dictate." = "Enable Microphone in TinyWhis to dictate.";
 "Enter a model ID and a port from 1 to 65535." = "Enter a model ID and a port from 1 to 65535.";
 "Excluded apps · comma-separated bundle IDs" = "Excluded apps · comma-separated bundle IDs";
@@ -148,3 +147,5 @@
 "Local Whisper returns text when you stop recording." = "Local Whisper returns text when you stop recording.";
 "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay." = "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay.";
 "After you correct a spelling, choose Add to Dictionary to remember it. Daily totals by language stay on this Mac. TinyWhis doesn’t keep recordings or transcripts." = "After you correct a spelling, choose Add to Dictionary to remember it. Daily totals by language stay on this Mac. TinyWhis doesn’t keep recordings or transcripts.";
+"Browsers and Electron editors can use temporary paste. When disabled, TinyWhis tries typing instead." = "Browsers and Electron editors can use temporary paste. When disabled, TinyWhis tries typing instead.";
+"Model unavailable. Using built-in models. Retry to download." = "Model unavailable. Using built-in models. Retry to download.";

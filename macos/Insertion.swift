@@ -114,7 +114,7 @@ extension App {
   }
 
   func deliver(_ input: String, to field: Target, preview: Bool = false, completion: @escaping (Bool) -> Void) {
-    guard !inserting, field.isCurrent else { completion(false); return }
+    guard !inserting, field.isCurrent, field.isTextInput || field.isTerminal else { completion(false); return }
     let terminal = field.isTerminal
     let text = preview || terminal || literal ? input : formattedInsertion(input,context:field.neighbors())
     if (terminal || literal) && (preview || text.contains(where: { $0.isNewline }) ||

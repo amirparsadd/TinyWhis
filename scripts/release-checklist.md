@@ -1,6 +1,8 @@
 # Release checklist
 
-Each version tag produces a preview. Verify each ZIP with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.4`, substituting the platform and tag under test. Compare SHA256SUMS too.
+For a preview built by tag CI, set `TAG` to the version under test and run `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref "refs/tags/$TAG"`. Repeat for Windows and Linux and compare SHA256SUMS.
+
+For archives published from a successful main build by `preview.yml`, use `--signer-workflow amirparsadd/TinyWhis/.github/workflows/preview.yml` in place of `--source-ref`. Check the original build and commit linked in the release notes against the tag. If an archive was built locally, disclose the build source and any missing attestations in the release notes. Only tag CI builds qualify for stable promotion.
 
 For Developer ID releases, restrict the apple-release environment to protected version tags and require maintainer review. Set the environment secrets DEVELOPER_ID_P12 (base64), P12_PASSWORD, DEVELOPER_ID (certificate identity), NOTARY_KEY (p8 contents), NOTARY_KEY_ID and NOTARY_ISSUER. Enable the repository variable NOTARIZE only after provisioning. Update the preview signing disclosure for that tag.
 

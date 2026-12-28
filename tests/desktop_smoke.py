@@ -24,8 +24,24 @@ class Input:
         pass
 
 
+before = (1, 2, "prefix", "replace", "suffix")
+after = (1, 2, "prefixa\r\nb", "", "suffix")
+assert client.target.matches_insertion(after, before, "a\nb")
+assert not client.target.matches_insertion(before, before, "a\nb")
+
 app = wx.App()
 window = client.Window()
+window.text.Label = "private draft"
+window.reset("Ready")
+assert not window.text.Label
+key = getattr(client.keyboard.Key, window.hotkey.lower())
+with patch.object(window, "start") as start:
+    window.pressed(key)
+    window.pressed(client.keyboard.Key.esc)
+    window.pressed(key)
+    window.released(key)
+    app.Yield()
+    start.assert_called_once()
 window.fa = True
 assert (
     window.failure("unknown English server error", "Check dictionary")

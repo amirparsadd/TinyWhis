@@ -69,7 +69,7 @@ struct Target {
       if code == .success { return true }
       if code != .attributeUnsupported && code != .notImplemented { return false }
     }
-    guard isTextInput || (!keyboardOnly && range != nil)
+    guard isTextInput || isTerminal
     else { return false }
     var pid: pid_t = 0
     guard AXUIElementGetPid(element, &pid) == .success,
@@ -167,7 +167,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   private let permissions = Logger(subsystem: "org.tinywhis.desktop", category: "Permissions")
   lazy var accessPanel = AccessPanel()
   private var permissionCheck: Timer?
-  var mentions = SkillMentions(names: [])
   var inputPeak: Double?
   let microphoneTest = MicrophoneTest()
   var micWatch: Timer?
@@ -336,7 +335,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
   }
   func key(_ event: NSEvent) {
-    if event.type == .keyDown && !event.isARepeat && event.modifierFlags.intersection([.control,.option,.command,.shift]) == [.control,.option] {
+    let actionKey = event.type == .keyDown && !event.isARepeat &&
+      event.modifierFlags.intersection([.control,.option,.command,.shift]) == [.control,.option]
+    if actionKey {
       if event.keyCode == 37 && !busy { queueLiteral(); notice(literalNext ? "Literal next recording" : "Formatting enabled"); return }
       if event.keyCode == 35 && listening { togglePause(); return }
       if event.keyCode == 15 && listening { expanded.toggle(); presentOverlay(for:target); return }
@@ -360,7 +361,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       return
     }
     if event.type == .keyDown {
-      if event.keyCode == 9 && event.modifierFlags.contains([.control, .option]) && !result.isEmpty
+      if actionKey && event.keyCode == 9 && !result.isEmpty
         && !busy && !inserting
       {
         if let field = Target.focused() {
@@ -408,6 +409,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       target = nil
       return
     }
+    guard field.isTextInput || field.isTerminal else {
+      target = nil
+      notice("Place the cursor in a text field.")
+      return
+    }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       notice("Enable Microphone in TinyWhis to dictate.")
       return
@@ -431,8 +437,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     literalNext=false
     let terminal = field.isTerminal
     let models = ModelSettings()
-    let t3 = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.t3tools.t3code"
-    mentions = t3 && !terminal && !literal ? .installed() : SkillMentions(names: [])
     draft = liveTyping && !models.whisper && !terminal && !literal && !(field.usesWebInput && UserDefaults.standard.bool(forKey:"noClipboard")) ? LiveDraft(field) : nil
     showingDraft = false
     c.callback = { [weak self, weak c] data in
@@ -482,11 +486,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       rtl = Locale.Language(identifier: l).characterDirection == .rightToLeft
     }
     if let s = data["partial"] as? String, !s.isEmpty {
-      snippet = mentions.expand(s)
+      snippet = s
       if listening { draft?.preview(snippet, app: self) }
     }
-    if let final = data["final"] as? String {
-      let s = mentions.expand(final)
+    if let s = data["final"] as? String {
       let dest = target
       let live = draft
       let previous=live?.initialCount ?? dest?.count
@@ -500,7 +503,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         } else { notice("No audio received. Check your microphone input.") }
         return
       }
-      downloads.scan()
       let complete: (Bool) -> Void = { inserted in
         self.usage.record(data, inserted: inserted)
         if inserted {

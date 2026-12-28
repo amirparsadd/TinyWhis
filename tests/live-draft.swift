@@ -57,6 +57,14 @@ func begin() -> LiveDraft {
   app.draft = draft
   return draft
 }
+for (old, new) in [("👩‍💻", "👩‍🎤"), ("👍", "👍🏽"), ("cats", "cat́ s"), ("longer", "long")] {
+  let draft = begin()
+  draft.preview(old, app: app)
+  draft.preview(new, app: app)
+  assert(buffer == "Before " + new)
+  draft.discard(app: app)
+  assert(buffer == "Before ")
+}
 let prefix = String(repeating: "A paragraph 🐈.\n\n", count: 180)
 let long = begin()
 long.preview(prefix + "2 plus 2 is 5. Oh wait", app: app)

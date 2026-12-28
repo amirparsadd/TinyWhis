@@ -157,7 +157,13 @@ struct ModelDiscovery: View {
     guard let items = root?[speech ? "data" : "models"] as? [[String: Any]] else {
       throw URLError(.cannotParseResponse)
     }
-    return Set(items.compactMap { $0[speech ? "id" : "name"] as? String }).sorted()
+    return Set(items.compactMap { item -> String? in
+      if speech { return item["id"] as? String }
+      guard item["remote_host"] == nil, item["remote_model"] == nil,
+        let name = item["name"] as? String else { return nil }
+      let lower = name.lowercased()
+      return lower.hasSuffix(":cloud") || lower.hasSuffix("-cloud") ? nil : name
+    }).sorted()
   }
 
   var body: some View {

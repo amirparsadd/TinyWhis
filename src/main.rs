@@ -223,6 +223,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 && let Some(path) = [dir.join(file), cache.join(file)]
                     .into_iter()
                     .find(|p| p.is_file())
+                && packs::check(&path, &cache).is_ok()
                 && let Ok(mut model) = Models::load_file(path, &vad)
             {
                 // A short, provisional decode keeps the preview moving while language

@@ -177,6 +177,28 @@ pub fn punctuate(text: &str) -> io::Result<String> {
         return Ok(text.to_owned());
     }
     let (model, port) = settings("OLLAMA", "qwen3:0.6b", 11434)?;
+    // Check aliases before sending any transcript to an existing Ollama service.
+    let lower = model.to_ascii_lowercase();
+    if lower.ends_with(":cloud") || lower.ends_with("-cloud") {
+        return Err(io::Error::other("Choose a local Ollama model."));
+    }
+    let metadata = post(
+        &[
+            "-H",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+            &format!("http://127.0.0.1:{port}/api/show"),
+        ],
+        json!({"model":model}).to_string().as_bytes(),
+        "3",
+    )?;
+    if !metadata["details"].is_object()
+        || metadata.get("remote_host").is_some()
+        || metadata.get("remote_model").is_some()
+    {
+        return Err(io::Error::other("Choose a local Ollama model."));
+    }
     let body = json!({
         "model":model, "think":false, "stream":false,
         "options":{"temperature":0,"num_predict":1024},

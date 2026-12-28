@@ -32,14 +32,23 @@ The build signs the app locally without notarization. Keep the generated signing
 
 ### Windows and Linux X11
 
-From the extracted folder, run `desktop\setup-windows.cmd` with Python 3.12 on Windows or `bash desktop/setup-linux.sh` on Ubuntu. The scripts install the audio, accessibility and UI dependencies and print the launch command. Linux requires X11 and uses sudo to install system packages.
+For a **portable ZIP**, extract the archive and skip preparation and Cargo. The worker and models are included. For a **source build**, run `python3 prepare.py` as above, then `cargo build --release --locked --all-features`. On Windows use `python` if that is your Python 3 launcher.
 
-```sh
-cargo build --release --locked --all-features
-python3 desktop/app.py
+From the extracted folder or repository root, install the client dependencies once, then launch using the virtual environment.
+
+**Windows x64** with Python 3.12, in Command Prompt
+
+```bat
+desktop\setup-windows.cmd
+.venv\Scripts\python.exe desktop\app.py
 ```
 
-On Windows, use `python` if that is your Python 3 launcher. If you extracted a portable release, use the launch command printed by setup. The worker and models are included.
+**Ubuntu x64** with X11. Setup uses sudo to install system packages.
+
+```sh
+bash desktop/setup-linux.sh
+.venv/bin/python desktop/app.py
+```
 
 ## Dictate
 
@@ -52,19 +61,28 @@ On macOS, choose a spoken language in Settings or let TinyWhis detect it from in
 
 Try saying “new paragraph” after a pause or “heart emoji” for ❤️. Emoji names are matched offline. Say “ایموجی قلب” for ❤️. English names work across languages. Localized labels come from Unicode CLDR 49.1, with partial coverage for Kurdish and Tatar. Language coverage and symbol rendering depend on the catalog and system fonts.
 
+## Recording and recovery
+
+On Mac, use Control–Option–L for a single literal recording, Control–Option–P to pause or resume and Control–Option–R to expand or collapse the preview. Esc closes an expanded preview first. The five-minute wall clock continues while paused. Choose Advanced to clear or disable usage totals and opt into spelling suggestions. In Settings, disable clipboard insertion or list application bundle IDs for literal dictation. Import replaces one library after confirmation. Restore backup reverses the last change.
+
+In Windows and Linux recording preferences, choose an input device, function key and spoken language. Record for review keeps the result out of the focused field.
+
+Dictation inserts automatically even when language detection is uncertain or you switch between English and Persian. For longer mixed recordings, dictate one language at a time.
+
 ## Optional AI models
 
 Built-in recognition and formatting work offline without a separate service.
 
 - **Whisper on macOS** — Choose a model in Settings → Model providers. After the weights download, the bundled decoder transcribes audio locally when recording ends.
-- **Ollama** — Use it for punctuation and paragraph breaks. On macOS, choose a model under Model providers. On Windows or Linux, start Ollama locally and select the model in the client to download or reuse it. The default service port is 11434. TinyWhis checks that formatting preserves the words and falls back to built-in formatting if the service fails.
+- **Ollama** — Use it for punctuation and paragraph breaks. On macOS, choose a model under Model providers. On Windows or Linux, start Ollama locally and select the model in the client to download or reuse it. The default service port is 11434. TinyWhis checks the model with `/api/show` before sending text and skips formatting if the service reports a remote model or cannot provide model details. TinyWhis checks that formatting preserves the words and falls back to built-in formatting if the service fails.
 
 ## Privacy
 
 TinyWhis does not save raw recordings or a transcript history. Model downloads contact external hosts. Optional local services receive audio for transcription or text for formatting. Services you configure have their own storage and network policies.
 
-- macOS stores dictionary entries, snippets and usage totals in `~/Library/Application Support/TinyWhis`. The portable dictionary is in `~/.tinywhis/dictionary.txt`. Saved vocabulary is plain text.
-- On macOS, dictionary suggestions can inspect recent edits in the same accessible field. Disable suggestions in Advanced.
+- macOS stores dictionary entries, snippets and usage totals in `~/Library/Application Support/TinyWhis`. The portable dictionary is in `~/.tinywhis/dictionary.txt`. Saved vocabulary and Mac library backups are plain text. Removing an entry can leave a copy in the previous backup.
+- After an unconfirmed insertion, the Mac app keeps the result in memory for up to five minutes for retry. The portable client displays a recovery dialog until you copy or discard the text.
+- On macOS, opt-in dictionary suggestions inspect recent edits in the same accessible field. Pending suggestions can remain in memory until you quit.
 - Some macOS editors require a temporary clipboard paste. Clipboard managers may retain the text, including live drafts.
 
 ## Testing
@@ -77,18 +95,10 @@ For Rust tests alone, run `cargo test --locked --all-features`.
 
 - macOS recordings stop after five minutes. If insertion fails, check the field for partial text before retrying with Control–Option–V within five minutes. Editing a live draft or switching fields can leave provisional text behind.
 - In recognized macOS terminals, TinyWhis inserts one line and leaves Return to you. Review commands before running them.
-- The portable client needs a 16 kHz microphone input and accessible controls. Global shortcuts and text insertion vary by desktop and editor. Wayland support is unverified.
+- The portable client resamples the microphone’s default rate to 16 kHz and requires accessible controls. At five minutes it opens the result for review. Global shortcuts and text insertion vary by desktop and editor. Wayland support is unverified.
+
+See the [verification and release checklist](scripts/release-checklist.md).
 
 ## License
 
 [GPL-3.0-or-later](LICENSE). See [distribution notices](NOTICE.md) for bundled models, libraries and data.
-
-## Recording and recovery
-
-On Mac, use Control–Option–L for a single literal recording, Control–Option–P to pause or resume and Control–Option–R to expand or collapse the preview. Esc closes an expanded preview first. The five-minute wall clock continues while paused. Choose Advanced to clear or disable usage totals and opt into spelling suggestions. In Settings, disable clipboard insertion or list application bundle IDs for literal dictation. Import replaces one library after confirmation. Restore backup reverses the last change.
-
-In Windows and Linux recording preferences, choose an input device, function key and spoken language. Record for review keeps the result out of the focused field.
-
-Dictation inserts automatically even when language detection is uncertain or you switch between English and Persian. For longer mixed recordings, dictate one language at a time.
-
-See the [verification and release checklist](scripts/release-checklist.md).

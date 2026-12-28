@@ -88,7 +88,9 @@ enum ModelFiles {
     session = URLSession(configuration:config, delegate:LocalOnly(), delegateQueue:nil)
   }
   func restore() {
-    if !choice.isEmpty && choice != "custom" { select(choice) }
+    guard !choice.isEmpty, choice != "custom" else { return }
+    defaults.set(false, forKey:key+"Enabled")
+    select(choice, allowDownload:false)
   }
   @Published var failedChoice:String?
   func cancel() {
@@ -96,9 +98,14 @@ enum ModelFiles {
     working=false
     message=""
     failedChoice=nil
-    choice=defaults.string(forKey:key+"Choice") ?? (defaults.bool(forKey:key+"Enabled") ? "custom" : "")
+    if defaults.bool(forKey:key+"Enabled") {
+      choice = defaults.string(forKey:key+"Choice") ?? "custom"
+    } else {
+      choice = ""
+      defaults.removeObject(forKey:key+"Choice")
+    }
   }
-  func select(_ name: String) {
+  func select(_ name: String, allowDownload: Bool = true) {
     failedChoice=nil
     job?.cancel()
     choice = name
@@ -119,12 +126,13 @@ enum ModelFiles {
           }
           if !(await ModelFiles.valid(weights.file, sha: weights.sha)) {
             try Task.checkCancellation()
+            guard allowDownload else { throw URLError(.fileDoesNotExist) }
             message = L("Downloading") + " Whisper · " + weights.size
             try await ModelFiles.download(modelBase + weights.filename,
               to:weights.file, sha:weights.sha)
           }
         } else {
-          try await prepareOllama(name)
+          try await prepareOllama(name, allowDownload:allowDownload)
         }
         try Task.checkCancellation()
         defaults.set(name, forKey:key+"Choice")
@@ -134,7 +142,12 @@ enum ModelFiles {
         guard !Task.isCancelled else { return }
         cancel()
         failedChoice=name
-        message = localizedFailure(error.localizedDescription, fallback:"Model setup failed. Check the connection and available disk space.")
+        if allowDownload {
+          message = localizedFailure(error.localizedDescription, fallback:"Model setup failed. Check the connection and available disk space.")
+        } else {
+          choice = ""
+          message = "Model unavailable. Using built-in models. Retry to download."
+        }
       }
       working = false
     }
@@ -145,16 +158,9 @@ enum ModelFiles {
   func discover() async throws {
     let (data,reply) = try await session.data(for:request("tags"))
     guard (reply as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-    let root = try JSONSerialization.jsonObject(with:data) as? [String:Any]
-    guard let models = root?["models"] as? [[String:Any]] else { throw URLError(.cannotParseResponse) }
-    installed = models.compactMap { model in
-      guard model["remote_host"] == nil, model["remote_model"] == nil,
-        let name = model["name"] as? String, !name.hasSuffix(":cloud"), !name.hasSuffix("-cloud")
-      else { return nil }
-      return name
-    }.sorted()
+    installed = try ModelDiscovery.parse(data, speech:false)
   }
-  private func prepareOllama(_ name: String) async throws {
+  private func prepareOllama(_ name: String, allowDownload: Bool) async throws {
     do { try await discover() } catch {
       try Task.checkCancellation()
       guard port == 11434 else { throw error }
@@ -165,6 +171,7 @@ enum ModelFiles {
         if let path = paths.first(where: FileManager.default.isExecutableFile(atPath:)) {
           executable = URL(fileURLWithPath:path)
         } else {
+          guard allowDownload else { throw URLError(.fileDoesNotExist) }
           message = "Downloading Ollama · 199 MB"
           executable = try await ModelFiles.installOllama()
         }
@@ -188,7 +195,7 @@ enum ModelFiles {
     }
     try Task.checkCancellation()
     if installed.contains(name) { return }
-    guard Self.models.contains(name) else { throw URLError(.fileDoesNotExist) }
+    guard allowDownload, Self.models.contains(name) else { throw URLError(.fileDoesNotExist) }
     message = L("Downloading") + " " + name + "…"
     var pull = request("pull")
     pull.httpMethod = "POST"

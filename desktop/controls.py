@@ -34,6 +34,7 @@ class Monitor(wx.Frame):
             ("Cancel", parent.cancel),
         ):
             button = wx.Button(self, label=parent.tr(label))
+            parent.labels[button] = label
             button.Bind(wx.EVT_BUTTON, lambda event, fn=action: fn())
             buttons.Add(button, 0, wx.ALL, 4)
         box.Add(buttons, 0, wx.ALIGN_CENTER)
@@ -42,7 +43,7 @@ class Monitor(wx.Frame):
 
     def key(self, event):
         if event.KeyCode == wx.WXK_ESCAPE:
-            self.Hide()
+            self.GetParent().cancel()
         else:
             event.Skip()
 

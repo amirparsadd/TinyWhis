@@ -1,9 +1,11 @@
-## What changed in 0.1.6
+## What changed in 0.1.7
 
-- TinyWhis now inserts dictation even when language detection is uncertain or you switch between English and Persian. You no longer have to confirm the spoken language first.
-- On Mac, reaching the five-minute recording limit now inserts the transcript automatically.
-- Windows and Linux still offer Record for review. If insertion fails, you can still recover your text.
-- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.6`. Substitute the Windows or Linux filename as needed.
+- Mac live drafts now preserve emoji sequences and combining marks when a word changes. Recording checks for a text field or recognized terminal first.
+- Removed the T3 Code integration. TinyWhis no longer scans skill folders or rewrites spoken skill names. Missing optional models no longer trigger downloads at startup.
+- TinyWhis checks Ollama model metadata before sending text. Remote models and failed checks fall back to built-in formatting.
+- Windows now recognizes successful multiline insertion across different line endings. Portable clients clear timed-out drafts and update recording controls when you switch interface languages.
+- Cached language packs are checked before preview decoding. The Mac app no longer rescans every installed pack after each dictation.
+- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.7`. Substitute the Windows or Linux filename as needed.
 
 Offline English and Persian dictation, spoken punctuation, emoji names and a personal dictionary. The Mac app also includes snippets, extra language packs and optional local Whisper and Ollama integration.
 

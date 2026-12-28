@@ -93,7 +93,6 @@
 "Download failed. Retry." = "دریافت ناموفق بود. دوباره تلاش کنید.";
 "Draft may remain. Check the original field." = "شاید بخشی از پیش‌نویس باقی مانده باشد. کادر قبلی را بررسی کنید.";
 "Drag TinyWhis to Accessibility" = "TinyWhis را به بخش دسترسی‌پذیری بکشید";
-"Electron editors use the clipboard. If disabled, copy the result manually." = "ویرایشگرهای Electron از کلیپ‌بورد استفاده می‌کنند. اگر آن را غیرفعال کردید، متن را خودتان کپی کنید.";
 "Enable Microphone in TinyWhis to dictate." = "برای دیکته، دسترسی TinyWhis به میکروفون را فعال کنید.";
 "Enter a model ID and a port from 1 to 65535." = "شناسهٔ مدل و شمارهٔ درگاهی بین ۱ تا ۶۵۵۳۵ را وارد کنید.";
 "Excluded apps · comma-separated bundle IDs" = "شناسهٔ برنامه‌های مستثنا را با کامای انگلیسی جدا کنید";
@@ -242,3 +241,5 @@
 "Inserted" = "درج شد";
 "Cancelled" = "لغو شد";
 "Change model providers" = "تغییر ارائه‌دهندهٔ مدل";
+"Browsers and Electron editors can use temporary paste. When disabled, TinyWhis tries typing instead." = "مرورگرها و ویرایشگرهای Electron می‌توانند از کلیپ‌بورد موقت استفاده کنند. اگر این گزینه غیرفعال باشد، TinyWhis سعی می‌کند متن را تایپ کند.";
+"Model unavailable. Using built-in models. Retry to download." = "مدل در دسترس نیست. از مدل داخلی استفاده می‌شود. برای دانلود دوباره تلاش کنید.";

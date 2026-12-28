@@ -17,6 +17,10 @@ class Handler(BaseHTTPRequestHandler):
         requests.append((self.path, body))
         if self.path == "/v1/audio/transcriptions":
             reply = {"text": "Local speech"}
+        elif self.path == "/api/show":
+            reply = {"details": {}}
+            if json.loads(body)["model"] == "alias":
+                reply["remote_host"] = "remote"
         elif self.path == "/api/chat":
             reply = {"message": {"content": "Local speech!"}}
         else:
@@ -63,11 +67,23 @@ with (
     clip = bytes(4 * 16000 * 4)
     result = run(clip)
     assert result[-1]["final"] == "Local speech!" and result[-1]["model"] == "demo-asr"
-    assert [r[0] for r in requests] == ["/v1/audio/transcriptions", "/api/chat"]
+    assert [r[0] for r in requests] == [
+        "/v1/audio/transcriptions",
+        "/api/show",
+        "/api/chat",
+    ]
     form = requests[0][1]
     assert b"RIFF" in form and b"WAVEfmt " in form and b"demo-asr" in form
     assert b'name="language"' not in form
     assert json.loads(requests[1][1])["model"] == "demo-text"
+    for model in ["alias", "large:CLOUD", "demo-cloud"]:
+        env["TINYWHIS_OLLAMA_MODEL"] = model
+        assert run(clip)[-1]["final"] == "Local speech"
+        assert all(
+            path != "/api/chat" and b"Local speech" not in body
+            for path, body in requests
+        )
+    env["TINYWHIS_OLLAMA_MODEL"] = "demo-text"
     run(clip, "--language", "en", "--terminal")
     assert len(requests) == 1 and b'name="language"' in requests[0][1]
     # Undetected speech at startup must not discard the first thirty seconds.

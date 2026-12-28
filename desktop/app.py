@@ -234,6 +234,8 @@ class Window(wx.Frame):
             ),
         )
         button("Remove selected word", self.remove)
+        self.held_key = None
+        self.hotkey_session = None
         self.listener = keyboard.Listener(
             on_press=self.pressed, on_release=self.released
         )
@@ -241,11 +243,11 @@ class Window(wx.Frame):
         panel.SetSizer(layout)
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(panel, 1, wx.EXPAND | wx.ALL, 12)
+        self.monitor = controls.Monitor(self)
         self.translate()
         self.SetSizer(outer)
         panel.SetupScrolling(scroll_x=False)
         self.SetSize(self.FromDIP((550, min(740, wx.GetDisplaySize().height - 90))))
-        self.monitor = controls.Monitor(self)
         self.clock = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self.tick, self.clock)
         self.check_models()
@@ -344,9 +346,13 @@ class Window(wx.Frame):
         self.panel.SetLayoutDirection(
             wx.Layout_RightToLeft if self.fa else wx.Layout_LeftToRight
         )
+        self.monitor.SetLayoutDirection(self.panel.GetLayoutDirection())
         for widget, label in self.labels.items():
             widget.Label = self.tr(label)
-        if not self.session:
+        self.monitor.Layout()
+        if self.session:
+            self.record_button.Label = self.tr("Finish")
+        else:
             self.status.Label = self.tr("Hold F8 to dictate · Esc to cancel").replace(
                 "F8", self.hotkey
             )
@@ -471,14 +477,26 @@ class Window(wx.Frame):
         self.Destroy()
 
     def pressed(self, key):
-        if key == getattr(keyboard.Key, self.hotkey.lower()):
-            wx.CallAfter(self.start)
+        if key == getattr(keyboard.Key, self.hotkey.lower()) and self.held_key is None:
+            self.held_key = key
+            wx.CallAfter(self.begin_hold)
         elif key == keyboard.Key.esc:
             wx.CallAfter(self.cancel)
 
     def released(self, key):
-        if key == getattr(keyboard.Key, self.hotkey.lower()):
-            wx.CallAfter(self.finish)
+        if key == self.held_key and key is not None:
+            self.held_key = None
+            wx.CallAfter(self.end_hold)
+
+    def begin_hold(self):
+        if not self.closed and not self.session:
+            self.start()
+            self.hotkey_session = self.session
+
+    def end_hold(self):
+        if self.session and self.session is self.hotkey_session:
+            self.finish()
+        self.hotkey_session = None
 
     def remove(self, event):
         i = self.visible_rows[self.list.Selection] if self.list.Selection >= 0 else -1
@@ -572,7 +590,12 @@ class Window(wx.Frame):
                 if self.literal:
                     flags.append("--verbatim")
                 self.session = Session(
-                    self.receive, self.active_model, self.device or None, flags
+                    self.receive,
+                    self.active_model
+                    if self.active_model in self.installed and not self.busy
+                    else None,
+                    self.device or None,
+                    flags,
                 )
                 self.literal = False
             except Exception as err:
@@ -605,13 +628,15 @@ class Window(wx.Frame):
             self.watchdog.Stop()
         self.clock.Stop()
         self.monitor.Hide()
-        self.monitor.preview.Clear()
+        self.monitor.preview.ChangeValue("")
+        self.text.Label = ""
         self.preview = ""
         self.destination = None
         self.record_button.Label = self.tr("Record for review")
-        if self.tray and not self.closed:
+        if not self.closed and self.tray:
             self.tray.SetIcon(self.tray.idle, status)
         self.session = None
+        self.hotkey_session = None
         self.recording = False
         self.timeout.Stop()
 

@@ -214,12 +214,6 @@ assert(testApp.pendingCorrections == [yc])
 testApp.acceptSuggestion(yc)
 assert(testApp.entries.contains { $0.name == "YC" && $0.content == "Why See" })
 assert(testApp.pendingCorrections.isEmpty)
-let names = SkillMentions(names: ["deslop", "continue-thread"])
-assert(names.expand("Use the dollar sign de slop skill.") == "Use the $deslop skill.")
-assert(names.expand("Use dollar signedy slub skill.") == "Use dollar signedy slub skill.")
-assert(names.expand("Dollar sign continue thread and dollar sign de slop.") == "$continue-thread and $deslop.")
-assert(names.expand("It costs five dollars.") == "It costs five dollars.")
-assert(names.expand("Dollar sign unknown.") == "Dollar sign unknown.")
 assert(try! ModelSettings(defaults).arguments(terminal: false).isEmpty)
 defaults.set(true, forKey: "whisperEnabled")
 defaults.set(true, forKey: "ollamaEnabled")
@@ -227,7 +221,7 @@ assert(try! ModelSettings(defaults).arguments(terminal: false) == ["--local-whis
 assert(try! ModelSettings(defaults).arguments(terminal: true) == ["--local-whisper"])
 defaults.set("-1", forKey: "WHISPER_PORT")
 assert((try? ModelSettings(defaults).arguments(terminal: false)) == nil)
-assert(try! ModelDiscovery.parse(Data(#"{"models":[{"name":"tiny"}]}"#.utf8), speech: false) == ["tiny"])
+assert(try! ModelDiscovery.parse(Data(#"{"models":[{"name":"tiny"},{"name":"alias","remote_model":"remote"},{"name":"large:CLOUD"}]}"#.utf8), speech: false) == ["tiny"])
 assert(try! ModelDiscovery.parse(Data(#"{"data":[{"id":"demo"}]}"#.utf8), speech: true) == ["demo"])
 var level = MicrophoneLeveler()
 var samples = [Float](repeating: 0, count: 16000)
@@ -239,7 +233,7 @@ assert(samples.max()! > 0.04)
 samples = [1,-1,1,-1,0,0]
 samples.withUnsafeMutableBufferPointer { level.process($0) }
 assert(samples.allSatisfy { abs($0) <= 1 })
-print("Acronyms, review queue, T3 mentions, model configuration and soft speech passed")
+print("Acronyms, review queue, model configuration and soft speech passed")
 assert(MicrophoneTest.summary([]).contains("No audio"))
 assert(MicrophoneTest.summary([0, 0, 0]).contains("Silent"))
 assert(MicrophoneTest.summary([Double](repeating: 0.001, count: 40) + [1]).contains("Very low"))
@@ -254,16 +248,6 @@ for (left,right,input,expected) in [
   assert(InsertionContext(left:left,right:right).adjusted(input) == expected)
 }
 print("Smart insertion, mixed scripts and literal paths passed")
-for variant in ["DE slop", "D. E. slop", "deslop", "de-slop"] {
-  assert(names.expand("Run the \(variant) skill.") == "Run the $deslop skill.")
-}
-assert(names.expand("D slop is connected.") == "D slop is connected.")
-assert(names.expand("Use the $deslop skill.") == "Use the $deslop skill.")
-assert(SkillMentions(names:[]).expand("Run the D slop skill.") == "Run the D slop skill.")
-
-assert(names.expand("Apply the continue thread skill.") == "Apply the $continue-thread skill.")
-assert(names.expand("Run the missing skill.") == "Run the missing skill.")
-
 testApp.snippets = [Entry(name: "Weekly report", content: "One")]
 do {
   try testApp.update(Entry(name: "weekly report?", content: "Two"), snippet: true, remove: false)
@@ -274,7 +258,6 @@ do {
 testApp.snippets = []
 print("Snippet trigger collision rejected")
 
-assert(names.expand("Run the D slop skill.") == "Run the D slop skill.")
 try Data([0xff]).write(to:snippetsURL)
 testApp.loadLibrary()
 assert(testApp.libraryErrors[true] != nil && testApp.libraryErrors[false] == nil)

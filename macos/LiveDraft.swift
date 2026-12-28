@@ -54,7 +54,11 @@ final class LiveDraft {
   // splitting a surrogate pair when converting the selection to AX UTF-16 offsets.
   private func change(to text: String) -> (Target, String)? {
     guard !interrupted, matches(), !text.isEmpty else { return nil }
-    var prefix = written.commonPrefix(with: text, options: .literal)
+    var prefix = ""
+    for (old, new) in zip(written, text) {
+      guard String(old).utf8.elementsEqual(String(new).utf8) else { break }
+      prefix.append(old)
+    }
     if prefix == text { prefix.removeLast() }
     let skip = prefix.utf16.count
     let range = NSRange(location: start + skip, length: written.utf16.count - skip)

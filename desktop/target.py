@@ -2,6 +2,18 @@
 
 import os
 
+
+def matches_insertion(now, target, text):
+    def normalized(value):
+        return value.replace("\r\n", "\n")
+
+    return (
+        not now[3]
+        and normalized(now[2]) == normalized(target[2] + text)
+        and normalized(now[4]) == normalized(target[4])
+    )
+
+
 if os.name == "nt":
     import ctypes
     import time
@@ -80,15 +92,12 @@ if os.name == "nt":
         sent = ctypes.windll.user32.SendInput(len(events), events, ctypes.sizeof(Input))
         if sent != len(events):
             return False
-        expected = target[2] + text + target[4]
         for _ in range(12):
             time.sleep(0.025)
             now = focused()
             if not now or target[:2] != now[:2]:
                 return False
-            if "".join(now[2:]).replace("\r\n", "\n") == expected.replace(
-                "\r\n", "\n"
-            ) and now[2].endswith(text):
+            if matches_insertion(now, target, text):
                 return True
         return False
 else:

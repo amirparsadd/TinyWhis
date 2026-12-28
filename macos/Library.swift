@@ -291,7 +291,7 @@ struct SettingsView: View {
         Toggle("Type live in the focused field", isOn: $app.liveTyping).toggleStyle(.switch).disabled(whisper)
       }
       Toggle("Never use the clipboard for insertion",isOn:$noClipboard)
-      Text("Electron editors use the clipboard. If disabled, copy the result manually.").foregroundStyle(.secondary)
+      Text("Browsers and Electron editors can use temporary paste. When disabled, TinyWhis tries typing instead.").foregroundStyle(.secondary)
       TextField("Literal apps · comma-separated bundle IDs", text:$literalApps)
       Text("⌃⌥L Literal next time · ⌃⌥P Pause or resume · ⌃⌥R Expand preview").foregroundStyle(.secondary)
       Text(LocalizedStringKey(whisper ? "Local Whisper returns text when you stop recording." : "Live typing revises your draft as you speak. With selected text or an unsupported editor, the preview stays in the overlay.")).font(.callout).foregroundStyle(.secondary)
