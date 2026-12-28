@@ -9,6 +9,7 @@ pactl load-module module-null-sink sink_name=fixture rate=48000 channels=1
 export PULSE_SOURCE=fixture.monitor
 export PULSE_SINK=fixture
 openbox >/dev/null 2>&1 &
+timeout 15 bash -c 'until xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id"; do sleep .1; done'
 /usr/bin/python3 ../tests/gtk_editor.py &
 editor=$!
 trap 'kill "$editor" || true; pulseaudio --kill' EXIT
