@@ -30,7 +30,7 @@ struct Target {
       right:(buffer as NSString).substring(from:n + (length ?? 0)))
   }
   var isCurrent: Bool { current }
-  var isElectron: Bool { false }
+  var usesWebInput: Bool { false }
   var count: Int? { buffer.utf16.count }
   func string(_ r: NSRange) -> String? { (buffer as NSString).substring(with: r) }
   static func selection(_ element: AXUIElement) -> NSRange? { caret }

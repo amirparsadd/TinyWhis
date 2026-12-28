@@ -55,13 +55,13 @@ struct Target {
       element: el, range: selection(el),
       secure: (attribute(el, kAXSubroleAttribute) as? String) == "AXSecureTextField")
   }
-  func insert(_ text: String) -> Bool {
+  func insert(_ text: String, keyboardOnly: Bool = false) -> Bool {
     guard !secure, let now = Target.focused(), !now.secure, CFEqual(element, now.element),
       !text.isEmpty
     else { return false }
     guard range == now.range else { return false }
     var canSet = DarwinBoolean(false)
-    if AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &canSet)
+    if !keyboardOnly, AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &canSet)
       == .success && canSet.boolValue
     {
       let code = AXUIElementSetAttributeValue(
@@ -69,8 +69,7 @@ struct Target {
       if code == .success { return true }
       if code != .attributeUnsupported && code != .notImplemented { return false }
     }
-    guard let role = attribute(element, kAXRoleAttribute) as? String,
-      ["AXTextField", "AXTextArea", "AXComboBox"].contains(role) || range != nil
+    guard isTextInput || (!keyboardOnly && range != nil)
     else { return false }
     var pid: pid_t = 0
     guard AXUIElementGetPid(element, &pid) == .success,
@@ -435,7 +434,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     let models = ModelSettings()
     let t3 = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.t3tools.t3code"
     mentions = t3 && !terminal && !literal ? .installed() : SkillMentions(names: [])
-    draft = liveTyping && !models.whisper && !terminal && !literal && !(field.isElectron && UserDefaults.standard.bool(forKey:"noClipboard")) ? LiveDraft(field) : nil
+    draft = liveTyping && !models.whisper && !terminal && !literal && !(field.usesWebInput && UserDefaults.standard.bool(forKey:"noClipboard")) ? LiveDraft(field) : nil
     showingDraft = false
     c.callback = { [weak self, weak c] data in
       guard let self, let c, self.capture === c else { return }

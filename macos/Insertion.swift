@@ -58,18 +58,29 @@ extension Target {
     return InsertionContext(left:left,right:right)
   }
 
-  var isElectron: Bool {
+  var isTextInput: Bool {
+    guard !secure, let role = attribute(element, kAXRoleAttribute) as? String else { return false }
+    return ["AXTextArea", "AXTextField", "AXComboBox"].contains(role)
+      || attribute(element, "AXEditableAncestor") != nil
+      || (attribute(element, "AXEditable") as? Bool) == true
+  }
+
+  var usesWebInput: Bool {
     var pid: pid_t = 0
     guard AXUIElementGetPid(element, &pid) == .success,
-      let url = NSRunningApplication(processIdentifier: pid)?.bundleURL else { return false }
+      let app = NSRunningApplication(processIdentifier: pid) else { return false }
+    switch app.bundleIdentifier {
+    case "com.google.Chrome", "com.apple.Safari", "org.mozilla.firefox", "com.microsoft.edgemac",
+      "com.brave.Browser", "company.thebrowser.Browser", "com.vivaldi.Vivaldi":
+      return true
+    default: break
+    }
+    guard let url = app.bundleURL else { return false }
     return FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path)
   }
 
   func paste(_ text: String) -> PasteLease? {
-    guard !secure, !text.isEmpty,
-      let role = attribute(element, kAXRoleAttribute) as? String,
-      ["AXTextArea", "AXTextField", "AXComboBox"].contains(role)
-        || attribute(element, "AXEditableAncestor") != nil,
+    guard isTextInput, !text.isEmpty,
       let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
       let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false),
       isCurrent, range == Target.selection(element),
@@ -112,10 +123,14 @@ extension App {
       return
     }
     let previous = field.count
-    if field.isElectron {
-      guard !UserDefaults.standard.bool(forKey:"noClipboard"),let lease = field.paste(text) else { completion(false); return }
+    let web = field.usesWebInput
+    // Only fall back before posting a paste. A delayed paste must never be typed twice.
+    if web, !UserDefaults.standard.bool(forKey: "noClipboard"), let lease = field.paste(text) {
       pendingPaste = lease
-    } else if !field.insert(text) { completion(false); return }
+    } else if !field.insert(text, keyboardOnly: web) {
+      completion(false)
+      return
+    }
     inserting = true
     observation?.invalidate()
     let deadline = ProcessInfo.processInfo.systemUptime + 0.85

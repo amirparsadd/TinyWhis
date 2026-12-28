@@ -115,7 +115,7 @@ final class LiveDraft {
     if written.isEmpty { completion(!interrupted); return }
     guard let target = replacement(), target.isCurrent,
       Target.selection(field.element) == target.range else { completion(false); return }
-    if !target.isElectron && AXUIElementSetAttributeValue(field.element,
+    if !target.usesWebInput && AXUIElementSetAttributeValue(field.element,
       kAXSelectedTextAttribute as CFString, "" as CFString) == .success { completion(field.count==initialCount); return }
     var pid: pid_t = 0
     guard AXUIElementGetPid(field.element, &pid) == .success, target.isCurrent,
