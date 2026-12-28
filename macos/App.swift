@@ -180,8 +180,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   var monitors = [Any](), held = false, expiry: Timer?, timeout: Timer?
   func applicationDidFinishLaunching(_ note: Notification) {
     signal(SIGPIPE, SIG_IGN)
+    #if MINI
+    if !downloads.codes.contains(language) { language = downloads.preferred }
+    #else
     ModelSetup.speech.restore()
     ModelSetup.text.restore()
+    #endif
     loadLibrary()
     bar = NSStatusBar.system.statusItem(withLength: 28)
     let icon = NSImage(contentsOf: resources.appendingPathComponent("mark.svg"))
@@ -249,7 +253,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       if action == #selector(queueLiteral) { item.state=literalNext ? .on : .off }
     }
     let languages=NSMenu()
-    for code in [""] + downloads.mapping.keys.filter({ downloads.installed.contains(downloads.mapping[$0]!) }).sorted() {
+    #if MINI
+    let codes = downloads.codes
+    #else
+    let codes = [""] + downloads.mapping.keys.filter({ downloads.installed.contains(downloads.mapping[$0]!) }).sorted()
+    #endif
+    for code in codes {
       let title=code.isEmpty ? L("Automatic") : interfaceLanguage.localizedString(forIdentifier:code) ?? code
       let item=languages.addItem(withTitle:title,action:#selector(setLanguage(_:)),keyEquivalent:"")
       item.target=self
@@ -489,7 +498,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       if listening { draft?.preview(snippet, app: self) }
     }
     if let final = data["final"] as? String {
+      #if MINI
+      if listening { capture?.stop(cancel: false) }
+      let formatted = literal ? final : systemText(final, entries: entries, snippets: target?.isTerminal == true ? [] : snippets)
+      let s = mentions.expand(formatted)
+      #else
       let s = mentions.expand(final)
+      #endif
       let dest = target
       let live = draft
       let review = forceReview || data["review"] as? Bool == true
@@ -504,7 +519,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         } else { notice("No audio received. Check your microphone input.") }
         return
       }
+      #if !MINI
       downloads.scan()
+      #endif
       let complete: (Bool) -> Void = { inserted in
         self.usage.record(data, inserted: inserted)
         if inserted {
@@ -573,5 +590,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     cancel()
     notice(msg)
   }
-  func applicationWillTerminate(_ note: Notification) { ModelSetup.text.stop(); pendingPaste?.restore(); capture?.stop(cancel: true) }
+  func applicationWillTerminate(_ note: Notification) {
+    #if !MINI
+    ModelSetup.text.stop()
+    #endif
+    pendingPaste?.restore()
+    capture?.stop(cancel: true)
+  }
 }

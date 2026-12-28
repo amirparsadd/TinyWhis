@@ -244,3 +244,7 @@
 "Inserted" = "درج شد";
 "Cancelled" = "لغو شد";
 "Change model providers" = "تغییر ارائه‌دهندهٔ مدل";
+"Apple Speech" = "گفتار اپل";
+"Only languages supported on device by Apple Speech are listed. macOS may need to download speech data." = "فقط زبان‌هایی نمایش داده می‌شوند که اپل روی این دستگاه پشتیبانی می‌کند. ممکن است لازم باشد macOS داده‌های گفتار را دانلود کند.";
+"Allow Speech Recognition in TinyWhis Mini." = "به TinyWhis Mini اجازهٔ تشخیص گفتار بدهید.";
+"On-device speech is unavailable. Check your language in macOS Dictation settings." = "تشخیص گفتار روی دستگاه در دسترس نیست. زبان را در تنظیمات دیکتهٔ macOS بررسی کنید.";

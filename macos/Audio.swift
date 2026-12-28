@@ -7,11 +7,18 @@ let resources=URL(fileURLWithPath:ProcessInfo.processInfo.environment["TINYWHIS_
 let dictionary=sandbox.appendingPathComponent("dictionary.txt")
 #else
 let resources = Bundle.main.resourceURL!
+#if MINI
+let dictionary = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+  .appendingPathComponent("TinyWhis Mini/dictionary.txt")
+#else
 let dictionary = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
   .appendingPathComponent("TinyWhis/dictionary.txt")
 
 #endif
+#endif
+#if !MINI
 let worker=resources.appendingPathComponent("engine")
+#endif
 func saveWords(_ text: String) throws {
   let dir = dictionary.deletingLastPathComponent()
   try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -22,6 +29,9 @@ func saveWords(_ text: String) throws {
   try text.write(to: dictionary, atomically: true, encoding: .utf8)
 }
 func validateWords(_ tmp:URL) throws {
+  #if MINI
+  try checkSystemWords(String(contentsOf: tmp, encoding: .utf8))
+  #else
   let p = Process()
   let errors = Pipe()
   p.executableURL = worker
@@ -37,11 +47,18 @@ func validateWords(_ tmp:URL) throws {
           decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
       ])
   }
+  #endif
 }
 
 final class Capture {
-  let audio = AVAudioEngine(), task = Process(), input = Pipe(), output = Pipe()
-  let queue = DispatchQueue(label: "tinywhis.frames"), slots = DispatchSemaphore(value: 40)
+  let audio = AVAudioEngine()
+  #if MINI
+  var speech: SystemSpeech?
+  #else
+  let task = Process(), input = Pipe(), output = Pipe()
+  let queue = DispatchQueue(label: "tinywhis.frames")
+  #endif
+  let slots = DispatchSemaphore(value: 40)
   var tapped = false
   var callback: ([String: Any]) -> Void = { _ in }
   func emit(_ data: [String: Any]) {
@@ -59,7 +76,13 @@ final class Capture {
         domain: "Audio", code: 1,
         userInfo: [NSLocalizedDescriptionKey: "Check your microphone input."])
     }
+    #if MINI
+    if !meterOnly {
+      speech = try SystemSpeech(language: language, punctuate: !terminal && !literal) { [weak self] in self?.emit($0) }
+    }
+    #else
     if !meterOnly { try startWorker(models, terminal: terminal, language: language, literal:literal) }
+    #endif
     var peak: Float = 0
     var frames = 0
     node.installTap(onBus: 0, bufferSize: 2048, format: source) { [weak self] buf, _ in
@@ -101,6 +124,9 @@ final class Capture {
       }
       if !peaks.isEmpty { self.emit(["peaks": peaks, "inputPeak": Double(rawPeak)]) }
       if meterOnly { return }
+      #if MINI
+      if count > 0 { self.speech?.request.append(pcm) }
+      #else
       let block = Data(bytes: data, count: count * 4)
       guard self.slots.wait(timeout: .now()) == .success else {
         self.emit(["error": "Recording buffer full."])
@@ -112,10 +138,12 @@ final class Capture {
           self.emit(["error": "Audio stream interrupted."])
         }
       }
+      #endif
     }
     tapped = true
     try audio.start()
   }
+  #if !MINI
   private func startWorker(_ models: ModelSettings, terminal: Bool, language: String, literal:Bool) throws {
     task.executableURL = worker
     task.arguments =
@@ -148,16 +176,21 @@ final class Capture {
     }
   }
 
+  #endif
   func stop(cancel: Bool) {
     if tapped {
       audio.inputNode.removeTap(onBus: 0)
       tapped = false
       audio.stop()
     }
+    #if MINI
+    if cancel { speech?.task.cancel() } else { speech?.request.endAudio() }
+    #else
     if cancel && task.isRunning {
       let pid=task.processIdentifier
       if getpgid(pid)==pid { kill(-pid,SIGTERM) } else { task.terminate() }
     }
     queue.async { try? self.input.fileHandleForWriting.close() }
+    #endif
   }
 }

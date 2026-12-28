@@ -1,6 +1,8 @@
 import AppKit
 let svg = try String(contentsOfFile:"design/tinywhis.svg",encoding:.utf8)
-for point in [16,32,128,256,512] {
+let mini = ProcessInfo.processInfo.environment["MINI_ICONS"]
+let folder = mini ?? "build/TinyWhis.iconset"
+for point in (mini == nil ? [16,32,128,256,512] : [16,32,128]) {
   for scale in [1,2] {
     let n=point*scale
     let size=CGFloat(n)/NSScreen.main!.backingScaleFactor
@@ -16,6 +18,6 @@ for point in [16,32,128,256,512] {
     image.unlockFocus()
     let png=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
     let suffix=scale==1 ? "" : "@2x"
-    try png.write(to:URL(fileURLWithPath:"build/TinyWhis.iconset/icon_\(point)x\(point)\(suffix).png"))
+    try png.write(to:URL(fileURLWithPath:"\(folder)/icon_\(point)x\(point)\(suffix).png"))
   }
 }
