@@ -108,7 +108,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   @Published var showMicTest = false
   var retryTarget: Target?
   var retryCount: Int?
-  var forceReview = false
   var sessionStart = Date()
   var inserting = false
   var pendingPaste: PasteLease?
@@ -132,6 +131,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   @Published var snippets = [Entry]()
   @Published var trial = ""
   @Published var libraryErrors = [Bool:String]()
+  static let detectionWarning = "Choose a spoken language if detection stalls."
   @Published var status = "Ready"
   @Published var snippet = ""
   @Published var result = ""
@@ -423,7 +423,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     rtl = false
     status = "Starting microphone…"
     wave.reset()
-    forceReview=false
     paused=false
     expanded=false
     elapsed=0
@@ -457,7 +456,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
       }
       timeout = Timer.scheduledTimer(withTimeInterval: 299, repeats: false) { _ in
-        self.forceReview = true
         self.finish()
       }
     } catch { fail(localizedFailure(error.localizedDescription, fallback:"Check microphone access and the selected input device.")) }
@@ -470,8 +468,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       inputPeak = max(inputPeak ?? 0, peak)
     }
     if let warning = data["warning"] as? String {
-      providerWarning = warning
-      if warning.contains("detection stalls") {forceReview=true;status=warning}
+      if warning == Self.detectionWarning { status = warning }
+      else { providerWarning = warning }
     }
     if let msg = data["error"] as? String {
       fail(localizedFailure(msg, fallback:"Dictation failed. Check the microphone and language pack."))
@@ -491,7 +489,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       let s = mentions.expand(final)
       let dest = target
       let live = draft
-      let review = forceReview || data["review"] as? Bool == true
       let previous=live?.initialCount ?? dest?.count
       reset()
       if s.isEmpty {
@@ -514,19 +511,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         self.retryTarget = dest
         self.retryCount = previous
-        self.reviewMessage = review ? (self.elapsed >= 299 ? "Recording limit reached. Review before inserting." : "Check the spoken language before inserting.") : "Check the original field before retrying."
+        self.reviewMessage = "Check the original field before retrying."
         self.result = s
         self.notice(self.reviewMessage)
         self.expiry?.invalidate()
         self.expiry = Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { _ in self.result = "" }
       }
-      if review, let live {
-        live.discard(app:self) { removed in
-          complete(false)
-          if !removed {self.reviewMessage="Draft may remain. Check the original field."; self.notice(self.reviewMessage)}
-        }
-      } else if review { complete(false) }
-      else if let live { live.commit(s, app: self, completion: complete) }
+      if let live { live.commit(s, app: self, completion: complete) }
       else if let dest { deliver(s, to: dest, completion: complete) } else { complete(false) }
     }
   }

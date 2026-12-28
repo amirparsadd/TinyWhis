@@ -14,7 +14,7 @@ Record OS, app version, language, results and any dropped clauses in the release
 | Safari, Chrome, Firefox | Edit a textarea and a contenteditable field. Verify password fields are rejected |
 | VS Code and another Electron editor | Verify clipboard restoration, no-clipboard recovery, and that Undo removes the expected edit |
 | Terminal and integrated terminal | Dictate a newline command and a literal phrase. No commands should execute |
-| Microphone | Test a physical device, unplug, pause, resume, sleep, and review at the five-minute limit |
+| Microphone | Test a physical device, unplug, pause, resume, sleep, and verify automatic insertion at the five-minute limit |
 | Accessibility | Traverse each Mac page at minimum and enlarged sizes with VoiceOver, in both languages and both appearances. Confirm input level, active section and row action names |
 | Distribution | Download the quarantined ZIP on a clean Mac, validate notarization, then upgrade from the prior version. Install Windows and Linux packages with their setup scripts and test the global shortcut |
 

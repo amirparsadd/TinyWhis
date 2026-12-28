@@ -677,15 +677,8 @@ class Window(wx.Frame):
                 self.reset(self.tr("No speech detected"))
                 return
             try:
-                if msg.get("review") or not self.destination:
-                    self.recover(
-                        msg["final"],
-                        self.tr(
-                            "Check the spoken language."
-                            if msg.get("review")
-                            else "Review dictation"
-                        ),
-                    )
+                if not self.destination:
+                    self.recover(msg["final"], self.tr("Review dictation"))
                     return
                 inserted = target.insert(self.destination, msg["final"])
             except Exception as err:

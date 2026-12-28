@@ -105,5 +105,4 @@ with tempfile.TemporaryDirectory() as tmp:
         dropped = [part for part in clauses if part not in row["final"].lower()]
         print(title, "missing clauses", dropped, flush=True)
         assert not dropped
-        if title == "bilingual":
-            assert row["review"]
+        assert row["review"] is False

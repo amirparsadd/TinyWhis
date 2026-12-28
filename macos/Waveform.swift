@@ -163,7 +163,7 @@ struct Overlay: View {
                 removal:.opacity))
               .environment(\.layoutDirection, app.rtl ? .rightToLeft : .leftToRight)
           }
-          if app.forceReview && app.elapsed < 299 { Text(L(app.status)).font(.caption) } else if hint {
+          if app.status == App.detectionWarning { Text(L(app.status)).font(.caption) } else if hint {
             Text(app.stopHint).font(.system(size: 11, weight: .medium))
               .foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
               .frame(maxWidth: size.width - 24)

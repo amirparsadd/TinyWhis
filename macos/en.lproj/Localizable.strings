@@ -110,8 +110,6 @@
 "Paste" = "Paste";
 "Select All" = "Select All";
 "Press %@ again to stop" = "Press %@ again to stop";
-"Recording limit reached. Review before inserting." = "Recording limit reached. Review before inserting.";
-"Check the spoken language before inserting." = "Check the spoken language before inserting.";
 "Check the original field before retrying." = "Check the original field before retrying.";
 "Words" = "Words";
 "Dictations" = "Dictations";

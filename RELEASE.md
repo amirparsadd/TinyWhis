@@ -1,10 +1,9 @@
-## What changed in 0.1.5
+## What changed in 0.1.6
 
-- On Mac, dictation now uses normal paste events in supported browsers and Electron editors. If clipboard access is disabled or TinyWhis can’t safely save the clipboard, it types the text directly.
-- The Mac app is smaller and still includes the offline English and Persian models.
-- Mac controls have clearer VoiceOver labels, and more error messages appear in your chosen language.
-- Linux package tests now cover dictation into a GTK text field and recovery after an interrupted insertion.
-- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.5`. Substitute the Windows or Linux filename as needed.
+- TinyWhis now inserts dictation even when language detection is uncertain or you switch between English and Persian. You no longer have to confirm the spoken language first.
+- On Mac, reaching the five-minute recording limit now inserts the transcript automatically.
+- Windows and Linux still offer Record for review. If insertion fails, you can still recover your text.
+- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.6`. Substitute the Windows or Linux filename as needed.
 
 Offline English and Persian dictation, spoken punctuation, emoji names and a personal dictionary. The Mac app also includes snippets, extra language packs and optional local Whisper and Ollama integration.
 

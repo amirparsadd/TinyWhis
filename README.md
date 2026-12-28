@@ -89,6 +89,6 @@ On Mac, use Control–Option–L for a single literal recording, Control–Optio
 
 In Windows and Linux recording preferences, choose an input device, function key and spoken language. Record for review keeps the result out of the focused field.
 
-Automatic detection can flag an uncertain language or a short English/Persian switch for review. This is not a word accuracy score. For longer mixed recordings, dictate one language at a time.
+Dictation inserts automatically even when language detection is uncertain or you switch between English and Persian. For longer mixed recordings, dictate one language at a time.
 
 See the [verification and release checklist](scripts/release-checklist.md).

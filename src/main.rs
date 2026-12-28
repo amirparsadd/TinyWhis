@@ -422,7 +422,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if literal || bilingual {
         println!(
             "{}",
-            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":bilingual || confidence<0.15})
+            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":false})
         );
         return Ok(());
     }
@@ -495,7 +495,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "{}",
-        json!({"final":result,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":bilingual || confidence<0.15})
+        json!({"final":result,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":false})
     );
     Ok(())
 }

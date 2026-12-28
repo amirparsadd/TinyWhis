@@ -76,7 +76,6 @@ FA.update(
 )
 FA.update(
     {
-        "Check the spoken language.": "زبان گفتار را بررسی کنید.",
         "Review dictation": "بازبینی متن",
         "Decoder timed out. Try again.": "زمان پردازش تمام شد. دوباره تلاش کنید.",
         "Language pack needs repair. Download it again in Languages.": "بستهٔ زبان آسیب دیده است. آن را دوباره دریافت کنید.",

@@ -144,8 +144,6 @@
 "Paste" = "چسباندن";
 "Select All" = "انتخاب همه";
 "Press %@ again to stop" = "برای پایان دوباره %@ را بزنید";
-"Recording limit reached. Review before inserting." = "زمان ضبط تمام شد. متن را پیش از درج بررسی کنید.";
-"Check the spoken language before inserting." = "پیش از درج متن، زبان گفتار را بررسی کنید.";
 "Words" = "واژه‌ها";
 "Dictations" = "دفعات دیکته";
 "Audio" = "صدا";
