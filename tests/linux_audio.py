@@ -10,9 +10,23 @@ import wx
 sys.path.insert(0, str(Path.cwd() / "desktop"))
 import app as client  # noqa: E402
 
+
+def unexpected_dialog(message, *args, **kwargs):
+    raise AssertionError(ascii(message))
+
+
 app = wx.App()
+wx.MessageBox = unexpected_dialog
+print(client.sd.query_devices(), flush=True)
 window = client.Window()
 window.show_monitor = False
+
+
+def unexpected_recovery(text, reason=""):
+    raise AssertionError((ascii(text), ascii(reason)))
+
+
+window.recover = unexpected_recovery
 window.device = "pulse"
 
 
