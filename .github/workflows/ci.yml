@@ -90,7 +90,7 @@ jobs:
           unzip -q TinyWhis-Linux.zip -d extracted
           cd extracted
           bash desktop/setup-linux.sh
-          sudo apt-get install -y xvfb xauth dbus-x11 pulseaudio pulseaudio-utils libasound2-plugins openbox xdotool gir1.2-gtk-3.0 at-spi2-core
+          sudo apt-get install -y xvfb xauth dbus-x11 pulseaudio pulseaudio-utils libasound2-plugins openbox x11-utils xdotool gir1.2-gtk-3.0 at-spi2-core
           xvfb-run -a dbus-run-session -- .venv/bin/python ../tests/desktop_smoke.py
           xvfb-run -a dbus-run-session -- bash ../tests/desktop_audio.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
