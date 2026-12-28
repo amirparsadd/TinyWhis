@@ -63,7 +63,7 @@ Try saying “new paragraph” after a pause or “heart emoji” for ❤️. Em
 
 ## Recording and recovery
 
-On Mac, use Control–Option–L for a single literal recording, Control–Option–P to pause or resume and Control–Option–R to expand or collapse the preview. Esc closes an expanded preview first. The five-minute wall clock continues while paused. Choose Advanced to clear or disable usage totals and opt into spelling suggestions. In Settings, disable clipboard insertion or list application bundle IDs for literal dictation. Import replaces one library after confirmation. Restore backup reverses the last change.
+On Mac, use Control–Option–L for a single literal recording, Control–Option–P to pause or resume and Control–Option–R to expand or collapse the preview. Esc closes an expanded preview first. If no text field is focused when dictation ends, the transcript is stored in the clipboard; focus a field and press Command–Option–V (or Control–Option–V) to insert it. The five-minute wall clock continues while paused. Choose Advanced to clear or disable usage totals and opt into spelling suggestions. In Settings, disable clipboard insertion or list application bundle IDs for literal dictation. Import replaces one library after confirmation. Restore backup reverses the last change.
 
 In Windows and Linux recording preferences, choose an input device, function key and spoken language. Record for review keeps the result out of the focused field.
 

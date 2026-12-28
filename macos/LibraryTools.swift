@@ -40,24 +40,6 @@ struct LibraryTools:View {
         Button("Reveal") {NSWorkspace.shared.activateFileViewerSelecting([url])}
         Button("Retry") {app.loadLibrary()}
       } else {
-        if !snippet {
-          Button("TinyWhis spellings") {
-            let item=app.entries.first(where:{$0.name=="TinyWhis"}) ?? Entry(name:"TinyWhis")
-            let aliases=["Tiny vis","Tinnivis","Tiny wiz","Tiny whiz","Tiny wis","Tiny whis","Tinyvis","Tiny biz"]
-            var values=item.content.components(separatedBy:"\n").filter{!$0.isEmpty}
-            let remove=values.contains(where:aliases.contains)
-            if remove {values.removeAll(where:aliases.contains)} else {values+=aliases}
-            let alert=NSAlert()
-            alert.messageText=L(remove ? "Remove suggested spellings?" : "Add suggested spellings?")
-            alert.informativeText=aliases.joined(separator:", ")
-            alert.addButton(withTitle:L("Cancel"))
-            alert.addButton(withTitle:L("Save"))
-            guard alert.runModal() == .alertSecondButtonReturn else {return}
-            var updated=item
-            updated.content=values.joined(separator:"\n")
-            do {try app.update(updated,snippet:false,remove:false)} catch {libraryAlert(error)}
-          }
-        }
         Button("Import") {
           let panel=NSOpenPanel()
           if panel.runModal() == .OK,let source=panel.url {replace(source)}

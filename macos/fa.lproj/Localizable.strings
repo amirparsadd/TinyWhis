@@ -88,6 +88,10 @@
 "Clear usage?" = "آمار پاک شود؟";
 "Compare" = "مقایسه";
 "Copied" = "کپی شد";
+"Focus a field and press ⌘⌥V within five minutes." = "تا پنج دقیقه فرصت دارید در کادر دلخواه ⌘⌥V را بزنید.";
+"No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste." = "هیچ کادر متنی فعال نبود. متن در کلیپ‌بورد ذخیره شد. برای چسباندن ⌘⌥V را بزنید.";
+"Transcript saved to clipboard. Press ⌘⌥V to paste." = "متن در کلیپ‌بورد ذخیره شد. برای چسباندن ⌘⌥V را بزنید.";
+"Field changed. Transcript saved to clipboard." = "کادر تغییر کرده است. متن در کلیپ‌بورد ذخیره شد.";
 "Couldn’t confirm insertion. Check the field." = "درج متن تأیید نشد. کادر را بررسی کنید.";
 "Decoder timed out. Try a smaller model." = "زمان پردازش تمام شد. مدل کوچک‌تری را امتحان کنید.";
 "Download failed. Retry." = "دریافت ناموفق بود. دوباره تلاش کنید.";

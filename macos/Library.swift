@@ -198,11 +198,10 @@ struct SettingsView: View {
         Text("Transcript").fontWeight(.medium)
         ScrollView { Text(app.result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
           .frame(maxHeight: 90)
-        Text("Focus a field and press ⌃⌥V within five minutes.").foregroundStyle(.secondary)
+        Text("Focus a field and press ⌘⌥V within five minutes.").foregroundStyle(.secondary)
         HStack {
           Button("Copy") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(app.result, forType: .string)
+            app.copyToClipboard(app.result)
             app.notice("Copied")
           }
           Button("Discard") { app.result = "" }

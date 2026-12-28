@@ -54,6 +54,10 @@
 "Clear usage?" = "Clear usage?";
 "Compare" = "Compare";
 "Copied" = "Copied";
+"Focus a field and press ⌘⌥V within five minutes." = "Focus a field and press ⌘⌥V within five minutes.";
+"No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste." = "No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste.";
+"Transcript saved to clipboard. Press ⌘⌥V to paste." = "Transcript saved to clipboard. Press ⌘⌥V to paste.";
+"Field changed. Transcript saved to clipboard." = "Field changed. Transcript saved to clipboard.";
 "Couldn’t confirm insertion. Check the field." = "Couldn’t confirm insertion. Check the field.";
 "Decoder timed out. Try a smaller model." = "Decoder timed out. Try a smaller model.";
 "Download failed. Retry." = "Download failed. Retry.";

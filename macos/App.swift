@@ -336,6 +336,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   func key(_ event: NSEvent) {
     let actionKey = event.type == .keyDown && !event.isARepeat &&
       event.modifierFlags.intersection([.control,.option,.command,.shift]) == [.control,.option]
+    let pasteKey = event.type == .keyDown && !event.isARepeat &&
+      event.modifierFlags.intersection([.control,.option,.command,.shift]) == [.command,.option]
     if actionKey {
       if event.keyCode == 37 && !busy { queueLiteral(); notice(literalNext ? "Literal next recording" : "Formatting enabled"); return }
       if event.keyCode == 35 && listening { togglePause(); return }
@@ -360,20 +362,34 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       return
     }
     if event.type == .keyDown {
-      if actionKey && event.keyCode == 9 && !result.isEmpty
+      if (actionKey || pasteKey) && event.keyCode == 9 && !result.isEmpty
         && !busy && !inserting
       {
-        if let field = Target.focused() {
-          if let original=retryTarget,CFEqual(original.element,field.element) {
-            guard let before=retryCount, field.count == before,let range=original.range,range.length==0,
-              field.range==range, field.string(NSRange(location:range.location,length:result.utf16.count)) != result
-            else { notice("Field changed. Check it before copying the result."); return }
+        guard let field = focusedInput() else {
+          copyToClipboard(result)
+          notice("No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste.")
+          return
+        }
+        if let original=retryTarget,CFEqual(original.element,field.element) {
+          guard let before=retryCount, field.count == before,let range=original.range,range.length==0,
+            field.range==range, field.string(NSRange(location:range.location,length:result.utf16.count)) != result
+          else {
+            copyToClipboard(result)
+            notice("Field changed. Transcript saved to clipboard.")
+            return
           }
-          retryTarget=field
-          retryCount=field.count
-          deliver(result, to: field) { ok in
-            if ok { self.result = ""; self.status = "Inserted" }
-            else { self.notice("Couldn’t confirm insertion. Check the field.") }
+        }
+        retryTarget=field
+        retryCount=field.count
+        deliver(result, to: field) { ok in
+          if ok { self.result = ""; self.status = "Inserted" }
+          else {
+            self.copyToClipboard(self.result)
+            if self.focusedInput() == nil {
+              self.notice("No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste.")
+            } else {
+              self.notice("Transcript saved to clipboard. Press ⌘⌥V to paste.")
+            }
           }
         }
         return
@@ -388,6 +404,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       return
     }
   }
+  func focusedInput() -> Target? {
+    guard let field = Target.focused(), !field.secure,
+      field.isTextInput || field.isTerminal else { return nil }
+    return field
+  }
+  func copyToClipboard(_ text: String) {
+    guard !text.isEmpty else { return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+  }
   func start() {
     guard !busy, !inserting else { return }
     microphoneTest.stop()
@@ -399,19 +425,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       notice("Allow TinyWhis in System Settings → Accessibility.")
       return
     }
-    guard let field = target else {
-      notice("Place the cursor in a text field.")
-      return
-    }
-    guard !field.secure else {
+    if let field = target, field.secure {
       notice("Secure field. Recording blocked.")
       target = nil
       return
     }
-    guard field.isTextInput || field.isTerminal else {
+    if let field = target, !(field.isTextInput || field.isTerminal) {
       target = nil
-      notice("Place the cursor in a text field.")
-      return
     }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       notice("Enable Microphone in TinyWhis to dictate.")
@@ -434,9 +454,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     sessionStart=Date()
     literal=literalNext || appList("literalApps").contains(frontBundle)
     literalNext=false
-    let terminal = field.isTerminal
+    let field = target
+    let terminal = field?.isTerminal ?? false
     let models = ModelSettings()
-    draft = liveTyping && !models.whisper && !terminal && !literal && !(field.usesWebInput && UserDefaults.standard.bool(forKey:"noClipboard")) ? LiveDraft(field) : nil
+    draft = field.flatMap { field in
+      liveTyping && !models.whisper && !terminal && !literal && !(field.usesWebInput && UserDefaults.standard.bool(forKey:"noClipboard")) ? LiveDraft(field) : nil
+    }
     showingDraft = false
     c.callback = { [weak self, weak c] data in
       guard let self, let c, self.capture === c else { return }
@@ -516,6 +539,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         self.result = s
         self.expiry?.invalidate()
         self.expiry = Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { _ in self.result = "" }
+        if dest == nil || dest?.isCurrent != true || self.focusedInput() == nil {
+          self.copyToClipboard(s)
+          self.notice("No text field was focused. Transcript saved to clipboard. Press ⌘⌥V to paste.")
+        }
       }
       if let live { live.commit(s, app: self, completion: complete) }
       else if let dest { deliver(s, to: dest, completion: complete) } else { complete(false) }
