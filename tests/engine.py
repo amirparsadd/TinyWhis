@@ -1,6 +1,7 @@
 """Integration with the packaged engine and generated fixtures on macOS."""
 
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -51,12 +52,15 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     assert unavailable.returncode and b"not installed" in unavailable.stdout
     assert not (Path(tmp) / "models").exists()
+    def spoken(value):
+        return re.sub(r"[^a-z ]", "", value.lower())
+
     assert "draft" in first.lower()
-    assert "the package" in test("pause", "en").lower()
+    assert "the package" in spoken(test("pause", "en"))
     if Path("build/fixtures/immediate.raw").exists():
-        assert "the package tomorrow morning" in test("immediate", "en").lower()
+        assert "the package tomorrow morning" in spoken(test("immediate", "en"))
         fixed = test("immediate", "en", "--language", "en")
-        assert "the package tomorrow morning" in fixed.lower()
+        assert "the package tomorrow morning" in spoken(fixed)
 
     # eSpeak NG generated both fixtures. Check clauses independently of punctuation.
     import random
