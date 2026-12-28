@@ -52,6 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     assert unavailable.returncode and b"not installed" in unavailable.stdout
     assert not (Path(tmp) / "models").exists()
+
     def spoken(value):
         return re.sub(r"[^a-z ]", "", value.lower())
 
