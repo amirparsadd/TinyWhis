@@ -52,11 +52,20 @@ with (
     for lang, expected in [("en", "package"), ("fa", "سلام")]:
         window.spoken = lang
 
-        def recover(text, reason=""):
-            field.WriteText(text)
-            window.reset(reason)
+        # Inspect the real modal recovery dialog and exercise its Copy action.
+        recovered = []
 
-        window.recover = recover
+        def copy_result(recovered=recovered):
+            for dialog in wx.GetTopLevelWindows():
+                if isinstance(dialog, wx.Dialog) and dialog.IsModal():
+                    for child in dialog.Children:
+                        if isinstance(child, wx.TextCtrl):
+                            recovered.append(child.Value)
+                    dialog.EndModal(wx.ID_OK)
+                    return
+            wx.CallLater(50, copy_result)
+
+        wx.CallLater(50, copy_result)
         window.start(True)
         assert window.recording
         window.pause()
@@ -74,7 +83,11 @@ with (
                 )
         window.finish()
         pump(lambda: window.session is None)
-        assert expected in field.Value.lower(), (field.Value, window.status.Label)
+        assert len(recovered) == 1 and expected in recovered[0].lower(), ascii(
+            recovered
+        )
+        field.Paste()
+        pump(lambda recovered=recovered: field.Value == recovered[0])
         field.Clear()
 window.Close(True)
 editor.Destroy()
