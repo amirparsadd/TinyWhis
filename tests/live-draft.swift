@@ -42,13 +42,14 @@ final class App {
   var listening = true
   var draft: LiveDraft?
   var showingDraft = false
+  var confirmed = true
   var delayed = false
   var finish: (() -> Void)?
   func observeInsertion(_ text: String, in field: Target, previous: Int?) {}
   func deliver(_ text: String, to field: Target, preview: Bool = false, completion: @escaping (Bool) -> Void) {
     assert(current && field.range == caret)
     replace(text)
-    if delayed { finish = { completion(true) } } else { completion(true) }
+    if delayed { finish = { completion(true) } } else { completion(confirmed) }
   }
 }
 let app = App()
@@ -113,3 +114,16 @@ middle.preview("today",app:app)
 middle.commit("today.",app:app) { assert($0) }
 assert(buffer == "Done today.")
 print("Context-aware live draft passed")
+
+for confirmed in [true, false] {
+  buffer = "Before "
+  caret = NSRange(location: buffer.utf16.count, length: 0)
+  let settled = begin()
+  app.confirmed = confirmed
+  settled.preview("already inserted", app: app)
+  caret = NSRange(location: 0, length: 0)
+  settled.commit("already inserted", app: app) { assert($0) }
+  assert(buffer == "Before already inserted" && caret.location == 0)
+  settled.commit("different", app: app) { assert(!$0) }
+}
+print("Moved caret and late paste confirmation passed")

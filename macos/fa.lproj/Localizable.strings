@@ -51,7 +51,7 @@
 "Tap for hands-free, or hold and release to finish." = "برای شروع و پایان یک بار بزنید، یا هنگام صحبت کلید را نگه دارید.";
 "Tap again to finish. Esc cancels." = "برای پایان دوباره بزنید. برای لغو Esc را بزنید.";
 "Release to insert. Tap Shift while holding for hands-free." = "برای درج متن کلید را رها کنید. برای ادامه بدون نگه داشتن کلید، Shift را بزنید.";
-"Check the original field before retrying." = "قبل از تلاش دوباره، متن قبلی را بررسی کنید.";
+"Transcript" = "متن گفتار";
 "Focus a field and press ⌃⌥V within five minutes." = "تا پنج دقیقه فرصت دارید در کادر دلخواه ⌃⌥V را بزنید.";
 "Copy" = "کپی";
 "Discard" = "حذف";

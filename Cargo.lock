@@ -242,7 +242,7 @@ version = "0.1.0"
 
 [[package]]
 name = "tinywhis"
-version = "0.1.7"
+version = "0.1.8"
 dependencies = [
  "flate2",
  "regex",

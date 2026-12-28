@@ -7,6 +7,7 @@ final class LiveDraft {
   let initialCount: Int
   private let context: InsertionContext?
   private var written = ""
+  private var lastAttempt: String?
   private var pending = false
   private var interrupted = false
   private var queuedPreview: String?
@@ -77,6 +78,7 @@ final class LiveDraft {
       app.showingDraft = false
       return
     }
+    lastAttempt = text
     pending = true
     app.deliver(edit, to: destination, preview: true) { ok in
       self.pending = false
@@ -99,7 +101,15 @@ final class LiveDraft {
       onIdle = { self.commit(input, app: app, completion: completion) }
       return
     }
-    guard !interrupted, matches() else { completion(false); return }
+    guard !interrupted, matches() else {
+      // A paste may settle after the AX timeout, or the caret may have moved.
+      // Only read back the attempted draft here. Never edit a changed selection.
+      let text = app.formattedInsertion(input, context: context)
+      let range = NSRange(location: start, length: text.utf16.count)
+      completion(lastAttempt == text && field.isCurrent &&
+        field.count == initialCount + range.length && field.string(range) == text)
+      return
+    }
     let current = field.neighbors(replacing:written.utf16.count)
     let text = app.formattedInsertion(input,context:current == context ? context : nil)
     if text == written {

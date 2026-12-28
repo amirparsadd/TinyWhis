@@ -49,3 +49,13 @@ if any(line.startswith("Samantha ") for line in voices.splitlines()):
         + bytes(5 * 64000)
         + speech("package tomorrow morning.", "Samantha")
     )
+
+dutch = folder / "dutch.raw"
+dutch.unlink(missing_ok=True)
+if any(line.startswith("Xander ") for line in voices.splitlines()):
+    dutch.write_bytes(
+        speech(
+            "Goedemorgen allemaal, ik wil vandaag graag met jullie praten over het weer in Nederland.",
+            "Xander",
+        )
+    )

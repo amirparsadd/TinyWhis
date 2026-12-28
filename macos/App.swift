@@ -103,7 +103,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   @Published var literal = false
   @Published var literalNext = false
   @Published var expanded = false
-  @Published var reviewMessage = ""
   @Published var level = 0
   @Published var showMicTest = false
   var retryTarget: Target?
@@ -513,9 +512,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         self.retryTarget = dest
         self.retryCount = previous
-        self.reviewMessage = "Check the original field before retrying."
+        self.status = "Ready"
         self.result = s
-        self.notice(self.reviewMessage)
         self.expiry?.invalidate()
         self.expiry = Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { _ in self.result = "" }
       }

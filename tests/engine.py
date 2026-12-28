@@ -106,3 +106,20 @@ with tempfile.TemporaryDirectory() as tmp:
         print(title, "missing clauses", dropped, flush=True)
         assert not dropped
         assert row["review"] is False
+
+    # An unverifiable cache entry must not interrupt automatic dictation.
+    if Path("build/fixtures/dutch.raw").exists():
+        cache = Path(tmp) / "models"
+        cache.mkdir()
+        pack = cache / "nl-sv-no-da-is-af.tzf"
+        pack.write_bytes(b"unverified")
+        test("dutch")
+        pack.with_suffix(".digest").write_text("0" * 40)
+        test("dutch")
+        explicit = subprocess.run(
+            [base / "engine", base / "models", words, "--language", "nl"],
+            input=b"",
+            capture_output=True,
+            timeout=10,
+        )
+        assert explicit.returncode and b"needs repair" in explicit.stdout

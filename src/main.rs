@@ -170,12 +170,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let bundled: Vec<_> = candidates
         .iter()
         .copied()
-        .filter(|l| dir.join(&packs[*l]).exists())
+        .filter(|l| dir.join(&packs[*l]).is_file())
         .collect();
-    let installed: Vec<_> = candidates
+    let mut installed: Vec<_> = candidates
         .iter()
         .copied()
-        .filter(|l| dir.join(&packs[*l]).exists() || cache.join(&packs[*l]).exists())
+        .filter(|l| dir.join(&packs[*l]).is_file() || cache.join(&packs[*l]).is_file())
         .collect();
     let mut stdin = io::stdin().lock();
     let mut audio = Vec::new();
@@ -196,6 +196,25 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let whisper = args.iter().any(|a| a == "--local-whisper");
     #[cfg(not(feature = "local-providers"))]
     let whisper = false;
+    // Verify only packs detection actually selects. A failed pack can cover
+    // several languages, so exclude them together and rerank the same audio.
+    let usable =
+        |file: &str| dir.join(file).is_file() || packs::check(&cache.join(file), &cache).is_ok();
+    let mut detect = |audio: &[f32]| {
+        while !installed.is_empty() {
+            let choice = lid.detect(audio, &installed)?;
+            let file = packs.get(&choice.0)?;
+            if usable(file) {
+                return Some(choice);
+            }
+            let before = installed.len();
+            installed.retain(|code| &packs[*code] != file);
+            if installed.len() == before {
+                return None;
+            }
+        }
+        None
+    };
     let terminal = args.iter().any(|a| a == "--terminal");
     let cleanup = !literal;
     let mut selected = fixed.map(|code| (code.clone(), 1.0));
@@ -206,13 +225,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
         selected = selected
-            .or_else(|| lid.detect(&audio, &installed))
+            .or_else(|| detect(&audio))
             .or_else(|| Some(("und".to_string(), 0.0)));
     }
     let mut skipped = 0usize;
     while selected.is_none() && read_audio(&mut stdin, &mut audio)? {
         if audio.len() % 12800 == 0 {
-            let choice = lid.detect(&audio, &installed);
+            let choice = detect(&audio);
             if choice.as_ref().is_some_and(|(_, p)| {
                 *p >= 0.85 || audio.len() >= 25600 && *p > 0.50 || audio.len() >= 38400
             }) {
@@ -223,7 +242,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 && let Some(path) = [dir.join(file), cache.join(file)]
                     .into_iter()
                     .find(|p| p.is_file())
-                && packs::check(&path, &cache).is_ok()
                 && let Ok(mut model) = Models::load_file(path, &vad)
             {
                 // A short, provisional decode keeps the preview moving while language
@@ -262,7 +280,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
-    let detected = selected.or_else(|| lid.detect(&audio, &installed));
+    let detected = selected.or_else(|| detect(&audio));
     let rescued = detected.is_none();
     // A whisper can miss Silero's onset threshold. On release require independent
     // language evidence from the original clip, without dictionary prompting.
@@ -275,7 +293,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         let probs = lid.predict_parallel(&audio, lid::Mode::Fast);
         let (code, score) = lid.top(&probs, 1).into_iter().next()?;
-        (score >= 0.80 && installed.contains(&code)).then(|| (code.to_owned(), score))
+        (score >= 0.80 && installed.contains(&code) && usable(&packs[code]))
+            .then(|| (code.to_owned(), score))
     }) else {
         println!("{}", json!({"final":""}));
         return Ok(());

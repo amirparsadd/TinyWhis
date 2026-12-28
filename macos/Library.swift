@@ -195,7 +195,7 @@ struct SettingsView: View {
     }.frame(maxWidth: .infinity).padding(.vertical, 16)
     if !app.result.isEmpty {
       VStack(alignment: .leading, spacing: 10) {
-        Text(L(app.reviewMessage)).fontWeight(.medium)
+        Text("Transcript").fontWeight(.medium)
         ScrollView { Text(app.result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
           .frame(maxHeight: 90)
         Text("Focus a field and press ⌃⌥V within five minutes.").foregroundStyle(.secondary)
