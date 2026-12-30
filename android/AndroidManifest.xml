@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.tinywhis" android:versionCode="1" android:versionName="0.1.9">
+    package="app.tinywhis">
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application android:label="TinyWhis" android:icon="@drawable/icon"

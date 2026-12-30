@@ -13,6 +13,9 @@ mkdir -p "$out"
 tmp="$(mktemp -d "$out/tmp.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp"/{classes,lib/arm64-v8a,assets}
+version="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+[[ "$version" =~ ^([0-9]+)\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || exit 1
+code=$((BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3]))
 python3 prepare.py
 cargo build --manifest-path android/native/Cargo.toml --release --locked --target aarch64-linux-android
 "$cc" -shared -fPIC -O2 -Wl,-z,max-page-size=16384,--exclude-libs,ALL,--no-undefined -s \
@@ -20,12 +23,16 @@ cargo build --manifest-path android/native/Cargo.toml --release --locked --targe
     -lm -ldl -llog -o "$tmp/lib/arm64-v8a/libtinywhis.so"
 cp LICENSE SILERO-LICENSE NOTICE.md "$tmp/assets/"
 "$tools/aapt2" compile --dir android/res -o "$tmp/res.zip"
-"$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml \
+"$tools/aapt2" link --version-name "$version" --version-code "$code" -I "$platform" --manifest android/AndroidManifest.xml \
     -A "$tmp/assets" -o "$tmp/app.apk" "$tmp/res.zip"
 javac -encoding UTF-8 -source 17 -target 17 -classpath "$platform" -d "$tmp/classes" android/src/*.java
 "$tools/d8" --min-api 33 --lib "$platform" --output "$tmp" "$tmp"/classes/app/tinywhis/*.class
 (cd "$tmp" && zip -q app.apk classes.dex lib/arm64-v8a/libtinywhis.so)
 "$tools/zipalign" -f -P 16 4 "$tmp/app.apk" "$tmp/aligned.apk"
+if [[ "${1:-}" == --unsigned ]]; then
+    mv "$tmp/aligned.apk" "$out/unsigned.apk"
+    exit 0
+fi
 key="$HOME/.android/debug.keystore"
 if [[ ! -f "$key" ]]; then
     mkdir -p "$HOME/.android"

@@ -9,6 +9,8 @@ on:
 permissions:
   contents: read
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
   checks:
     runs-on: ubuntu-24.04
     steps:
@@ -100,7 +102,7 @@ jobs:
           if-no-files-found: error
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [checks, build]
+    needs: [checks, build, android]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -109,6 +111,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: TinyWhis-*
           merge-multiple: true
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,13 +119,16 @@ jobs:
           persist-credentials: false
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: 'TinyWhis-*.zip'
+          subject-path: |
+            TinyWhis-*.zip
+            TinyWhis-Android-arm64.apk
       - run: |
           set -euo pipefail
           for os in macOS Windows Linux; do unzip -tq "TinyWhis-$os.zip"; done
-          sha256sum TinyWhis-*.zip > SHA256SUMS
+          unzip -tq TinyWhis-Android-arm64.apk
+          sha256sum TinyWhis-*.zip TinyWhis-Android-arm64.apk > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
             --prerelease --title "TinyWhis $GITHUB_REF_NAME" --notes-file source/RELEASE.md \
-            TinyWhis-*.zip SHA256SUMS
+            TinyWhis-*.zip TinyWhis-Android-arm64.apk SHA256SUMS
         env:
           GH_TOKEN: ${{ github.token }}

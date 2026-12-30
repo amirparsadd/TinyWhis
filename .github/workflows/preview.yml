@@ -42,8 +42,9 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run }}
           path: archives
+          pattern: TinyWhis-*
           merge-multiple: true
-      - name: Verify the three archives
+      - name: Verify desktop archives and Android APK
         run: |
           set -euo pipefail
           for os in macOS Windows Linux; do
@@ -51,12 +52,16 @@ jobs:
             mv "archives/$file" .
             unzip -tq "$file"
           done
-          sha256sum TinyWhis-*.zip > SHA256SUMS
+          mv archives/TinyWhis-Android-arm64.apk .
+          unzip -tq TinyWhis-Android-arm64.apk
+          sha256sum TinyWhis-*.zip TinyWhis-Android-arm64.apk > SHA256SUMS
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
-          subject-path: 'TinyWhis-*.zip'
+          subject-path: |
+            TinyWhis-*.zip
+            TinyWhis-Android-arm64.apk
       - name: Publish preview
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD_SHA"
-          gh release create "$TAG" --verify-tag --prerelease --title "TinyWhis $TAG" --notes-file notes.md TinyWhis-*.zip SHA256SUMS
+          gh release create "$TAG" --verify-tag --prerelease --title "TinyWhis $TAG" --notes-file notes.md TinyWhis-*.zip TinyWhis-Android-arm64.apk SHA256SUMS

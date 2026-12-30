@@ -19,7 +19,7 @@ Text insertion replaces a selection. Editors with custom input connections may i
 
 ## Build and test
 
-Use macOS or Linux, JDK 17, Python 3, curl, zip, stable Rust and the Android SDK. Set `ANDROID_HOME` to the SDK root. Install SDK Platform 35, Build Tools 35.0.0, Platform Tools and NDK 27.2.12479018. Set `ANDROID_NDK_HOME` if using a separate NDK.
+Use macOS or Linux, JDK 17, Python 3.11+, curl, zip, stable Rust and the Android SDK. Set `ANDROID_HOME` to the SDK root. Install SDK Platform 35, Build Tools 35.0.0, Platform Tools and NDK 27.2.12479018. Set `ANDROID_NDK_HOME` if using a separate NDK.
 
 From the repository root run
 
@@ -35,3 +35,13 @@ The build verifies and prepares the same pinned upstream source and models as th
 On an ARM64 emulator, enable the on-screen keyboard and follow setup. Test insertion in Settings search, dismiss the keyboard during a recording, switch fields, and verify a password field never gets a mic. The Rust test exercises both repository audio fixtures with automatic and fixed language choices and checks silence.
 
 See [distribution notices](../NOTICE.md) and [GPL-3.0-or-later](../LICENSE).
+
+## Release signing
+
+Download `TinyWhis-Android-arm64.apk` from [Releases](https://github.com/amirparsadd/TinyWhis/releases). If you installed an earlier debug build, uninstall it once before installing the release build. This clears the app’s settings. Future release builds use the same signing identity.
+
+The APK version follows the root Cargo version. The numeric version code is major × 1,000,000 + minor × 1,000 + patch. Increment the version before publishing an update.
+
+CI builds an unsigned APK and runs the native tests. A separate job on main or release tags signs it using the `android-release` environment secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. The signing script checks the certificate fingerprint before uploading the artifact. Keep an encrypted backup of the PKCS12 keystore and retain its password separately. Losing this key prevents in-place upgrades.
+
+Verify a download with Android Build Tools using `apksigner verify --print-certs TinyWhis-Android-arm64.apk`. The signer SHA-256 digest is `244898c48dc40568851de21ded4b12640f14fee56fba62888356a7b77dcfe89c`.

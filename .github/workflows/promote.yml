@@ -31,6 +31,7 @@ jobs:
           for os in macOS Windows Linux; do
             gh attestation verify "TinyWhis-$os.zip" --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
           done
+          gh attestation verify TinyWhis-Android-arm64.apk --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
           shasum -a 256 -c SHA256SUMS
           ditto -x -k TinyWhis-macOS.zip unpacked
           xcrun stapler validate unpacked/TinyWhis.app
