@@ -1,10 +1,14 @@
 # TinyWhis
 
-TinyWhis turns speech into text in the focused field. The Rust engine runs locally with TinyASR and includes English and Persian. The native app requires macOS 14 or later. Windows and Linux X11 support is experimental.
+TinyWhis turns speech into text in the focused field. The Rust engine runs locally with TinyASR and includes English and Persian. The Mac app requires macOS 14 or later. Windows and Linux X11 support is experimental.
 
 [Website](https://amirparsadd.github.io/TinyWhis/) · [Preview downloads](https://github.com/amirparsadd/TinyWhis/releases) · [CI](https://github.com/amirparsadd/TinyWhis/actions/workflows/ci.yml)
 
 The Mac preview targets Apple silicon on macOS 14+. Compare the ZIP with SHA256SUMS before extracting it. Move TinyWhis to Applications. This build is locally signed and not notarized, so macOS may block it. You can also build locally using the steps below.
+
+## Android preview
+
+[Set up or build TinyWhis for Android](android/README.md) on ARM64 devices with Android 13 or later. A floating mic appears above your existing keyboard. Dictate in English or Persian offline and insert text directly at the cursor.
 
 ## Smaller Mac updates
 

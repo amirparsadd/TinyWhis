@@ -1,0 +1,15 @@
+[package]
+name = "tinywhis-android"
+version = "0.1.9"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+tinyasr = { path = "../../vendor/upstream" }
+
+[profile.release]
+panic = "abort"
+lto = "thin"

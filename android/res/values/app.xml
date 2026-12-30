@@ -1,0 +1,10 @@
+<resources>
+    <string name="service_description">TinyWhis checks whether the keyboard is open and inserts speech at the cursor. Tap the floating microphone to record. Audio and recognition stay on this device.</string>
+    <style name="App" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#395BFA</item>
+        <item name="android:windowBackground">#F3F5FB</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
