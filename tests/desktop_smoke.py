@@ -6,11 +6,10 @@ import wave
 from pathlib import Path
 from unittest.mock import patch
 
-import numpy as np
-import wx
-
 sys.path.insert(0, str(Path.cwd() / "desktop"))
 import app as client  # noqa: E402
+import numpy as np  # noqa: E402
+import wx  # noqa: E402
 
 
 class Input:

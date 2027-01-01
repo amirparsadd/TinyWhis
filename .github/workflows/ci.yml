@@ -145,8 +145,25 @@ jobs:
           archive: false
           path: build/TinyWhis-${{ runner.os }}.*
           if-no-files-found: error
+  verify-downloads:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [checks, build, android-sign]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: downloads
+          pattern: TinyWhis-*
+          merge-multiple: true
+          skip-decompress: true
+      - name: Verify the four direct downloads and compute checksums
+        working-directory: downloads
+        run: bash ../scripts/release-files.sh
   release:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [checks, build, android-sign]
     runs-on: ubuntu-24.04
     permissions:
@@ -167,11 +184,9 @@ jobs:
         working-directory: downloads
         run: bash ../scripts/release-files.sh
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
-        if: startsWith(github.ref, 'refs/tags/v')
         with:
           subject-path: downloads/TinyWhis-*
       - name: Publish preview
-        if: startsWith(github.ref, 'refs/tags/v')
         working-directory: downloads
         run: |
           set -euo pipefail
