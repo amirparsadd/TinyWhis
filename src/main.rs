@@ -5,6 +5,7 @@ mod format;
 mod labels;
 mod packs;
 mod pause;
+mod persian;
 mod phone;
 #[cfg(feature = "local-providers")]
 mod providers;
@@ -34,7 +35,7 @@ struct Transcript<'a> {
     dict: Option<&'a Dictionary>,
     terminal: bool,
     revise_english: bool,
-    emoji_language: Option<String>,
+    format_language: Option<String>,
     stable: Vec<Word>,
     draft: Vec<Word>,
 }
@@ -85,8 +86,11 @@ impl Transcript<'_> {
         if let Some(dict) = self.dict {
             preview = dict.apply(&preview);
         }
-        if let Some(language) = &self.emoji_language {
+        if let Some(language) = &self.format_language {
             preview = emoji::expand_in(&preview, language);
+            if language == "fa" {
+                preview = persian::format(&preview);
+            }
         }
         if !preview.is_empty() {
             println!("{}", json!({"partial":preview}));
@@ -253,7 +257,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         dict: Some(&dict),
                         terminal,
                         revise_english: cleanup && code == "en",
-                        emoji_language: (cleanup && !terminal).then(|| code.clone()),
+                        format_language: (cleanup && !terminal).then(|| code.clone()),
                         ..Default::default()
                     };
                     for frame in audio.chunks(320) {
@@ -302,7 +306,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", json!({"language":lang}));
     #[cfg(feature = "local-providers")]
     let speech_settings;
-    let mut bilingual = false;
+    let mut bilingual = None;
     let (raw, samples, model) = if whisper {
         #[cfg(feature = "local-providers")]
         {
@@ -345,7 +349,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             dict: Some(&dict),
             terminal,
             revise_english: cleanup && lang == "en",
-            emoji_language: (cleanup && !terminal).then(|| lang.clone()),
+            format_language: (cleanup && !terminal).then(|| lang.clone()),
             ..Default::default()
         };
         // Fixed-language sessions bypass the language detector's initial read.
@@ -434,15 +438,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 clause(&second, &retry[split..]),
             ) {
                 rendered = format!("{left} {right}");
-                bilingual = true;
+                if !literal {
+                    bilingual = Some(if first == "fa" {
+                        format!("{} {right}", persian::format(&left))
+                    } else {
+                        format!("{left} {}", persian::format(&right))
+                    });
+                }
             }
         }
         (rendered, samples, packs[&lang].as_str())
     };
-    if literal || bilingual {
+    if literal || bilingual.is_some() {
         println!(
             "{}",
-            json!({"final":raw,"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":false})
+            json!({"final":bilingual.as_deref().unwrap_or(&raw),"raw":raw,"seconds":(samples+skipped) as f64/16000.0,"model":model,"language":lang,"score":confidence,"review":false})
         );
         return Ok(());
     }
@@ -498,6 +508,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     if !terminal && cleanup && !expanded_snippet {
         result = emoji::expand_in(&result, &lang);
+        if lang == "fa" {
+            result = persian::format(&result);
+        }
     }
     #[cfg(feature = "local-providers")]
     if !terminal

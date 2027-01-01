@@ -1,10 +1,9 @@
-## What changed in 0.1.9
+## What changed in 0.1.10
 
-- If no text field is focused when dictation ends, TinyWhis copies the transcript to the clipboard and tells you to focus a field and press Command–Option–V (Control–Option–V also works) to insert it. It no longer tells you to check the input field or “couldn’t confirm insertion”.
-- Removed the extra “TinyWhis spellings” button from the Dictionary page.
-- Automatic language detection skips cached packs that fail verification and tries the same recording with the remaining languages. You can still repair a pack in Languages.
-- On Mac, pressing Stop no longer shows a precautionary retry warning. TinyWhis checks whether the final draft is already in the field, even when the cursor has moved or the editor confirmed a paste late.
-- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.9`. Substitute the Windows or Linux filename as needed.
+- Persian dictation now writes ordinary numbers with Persian digits, including mixed forms such as «۲۰ و سه» → «۲۳». Recognized phone numbers use Latin digits so you can dial them.
+- TinyWhis preserves Persian half-spaces and restores missing ones in common verbs and suffixes, including «می‌خوابم» and «کتاب‌ها».
+- Both improvements work offline on desktop and Android. The speech model is unchanged.
+- Verify build provenance with `gh attestation verify TinyWhis-macOS.zip --repo amirparsadd/TinyWhis --source-ref refs/tags/v0.1.10`. Substitute the Windows or Linux filename as needed.
 
 Offline English and Persian dictation, spoken punctuation, emoji names and a personal dictionary. The Mac app also includes snippets, extra language packs and optional local Whisper and Ollama integration.
 

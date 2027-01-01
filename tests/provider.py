@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 requests = []
+transcript = "Local speech"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -16,7 +17,7 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["content-length"]))
         requests.append((self.path, body))
         if self.path == "/v1/audio/transcriptions":
-            reply = {"text": "Local speech"}
+            reply = {"text": transcript}
         elif self.path == "/api/show":
             reply = {"details": {}}
             if json.loads(body)["model"] == "alias":
@@ -86,6 +87,14 @@ with (
     env["TINYWHIS_OLLAMA_MODEL"] = "demo-text"
     run(clip, "--language", "en", "--terminal")
     assert len(requests) == 1 and b'name="language"' in requests[0][1]
+    transcript = "ساعت 8 می خوابم. تلفن ۰۹۱۲۱۲۳۴۵۶۷"
+    fa = run(clip, "--language", "fa")[-1]
+    assert fa["raw"] == transcript
+    assert fa["final"] == "ساعت ۸ می‌خوابم. تلفن 09121234567"
+    for flag in ["--terminal", "--verbatim"]:
+        assert run(clip, "--language", "fa", flag)[-1]["final"] == transcript
+    assert run(clip, "--language", "en")[-1]["final"] == transcript
+    transcript = "Local speech"
     # Undetected speech at startup must not discard the first thirty seconds.
     result = run(bytes(31 * 16000 * 4) + clip)
     assert result[-1]["seconds"] > 34

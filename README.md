@@ -63,6 +63,8 @@ Focus an editable field. Press Escape to cancel a recording.
 
 On macOS, choose a spoken language in Settings or let TinyWhis detect it from installed packs. Download additional packs under Languages. Use Dictionary for preferred spellings and Snippets for phrases that expand when they match the entire recording.
 
+When you dictate in Persian, TinyWhis writes numbers with Persian digits. For example, «بیست و سه» becomes «۲۳». Recognized phone numbers keep Latin digits. TinyWhis also fills in missing half-spaces in common forms such as «می‌خوابم» and «کتاب‌ها».
+
 Try saying “new paragraph” after a pause or “heart emoji” for ❤️. Emoji names are matched offline. Say “ایموجی قلب” for ❤️. English names work across languages. Localized labels come from Unicode CLDR 49.1, with partial coverage for Kurdish and Tatar. Language coverage and symbol rendering depend on the catalog and system fonts.
 
 ## Recording and recovery

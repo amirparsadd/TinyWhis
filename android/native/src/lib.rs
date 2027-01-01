@@ -1,3 +1,5 @@
+#[path = "../../../src/persian.rs"]
+mod persian;
 use std::sync::OnceLock;
 use tinyasr::{Files, Models, Transcription, lid};
 
@@ -46,6 +48,9 @@ impl Engine {
                 result.push(' ');
             }
             result.push_str(&word.text);
+        }
+        if lang == "fa" {
+            result = persian::format(&result);
         }
         Ok(result)
     }
