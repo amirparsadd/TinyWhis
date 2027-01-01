@@ -4,7 +4,15 @@ TinyWhis turns speech into text in the focused field. The Rust engine runs local
 
 [Website](https://amirparsadd.github.io/TinyWhis/) · [Preview downloads](https://github.com/amirparsadd/TinyWhis/releases) · [CI](https://github.com/amirparsadd/TinyWhis/actions/workflows/ci.yml)
 
-The Mac preview targets Apple silicon on macOS 14+. Compare the ZIP with SHA256SUMS before extracting it. Move TinyWhis to Applications. This build is locally signed and not notarized, so macOS may block it. You can also build locally using the steps below.
+## Desktop downloads
+
+The next preview will offer one installer per platform. The current [v0.1.10 downloads and setup instructions](https://github.com/amirparsadd/TinyWhis/tree/v0.1.10#build-and-run) still use desktop ZIPs.
+
+- **Mac, Apple silicon, macOS 14+** — Open `TinyWhis-macOS.dmg`, drag TinyWhis to Applications, then launch it from there. Locally signed previews lack Apple notarization and macOS may block them.
+- **Windows x64** — Run `TinyWhis-Windows.exe` and launch TinyWhis from Start. The installer includes a private Python runtime and the client dependencies.
+- **Ubuntu 24.04 x64, X11** — Open `TinyWhis-Linux.deb` in the package installer or run `sudo apt install ./TinyWhis-Linux.deb` from the download folder. Ubuntu installs the required system packages. Launch TinyWhis from the application menu or run `tinywhis`.
+
+Compare your download with SHA256SUMS before installing. The built-in English and Persian models are included.
 
 ## Android preview
 
@@ -36,9 +44,7 @@ The build signs the app locally without notarization. Keep the generated signing
 
 ### Windows and Linux X11
 
-For a **portable ZIP**, extract the archive and skip preparation and Cargo. The worker and models are included. For a **source build**, run `python3 prepare.py` as above, then `cargo build --release --locked --all-features`. On Windows use `python` if that is your Python 3 launcher.
-
-From the extracted folder or repository root, install the client dependencies once, then launch using the virtual environment.
+For a source build, run `cargo build --release --locked --all-features` after preparation. From the repository root, install the client dependencies once, then launch using the virtual environment.
 
 **Windows x64** with Python 3.12, in Command Prompt
 

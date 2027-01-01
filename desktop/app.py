@@ -54,6 +54,7 @@ class Session:
             self.task = subprocess.Popen(
                 [engine, models, words, *flags] + (["--local-ollama"] if ai else []),
                 env=dict(os.environ, TINYWHIS_OLLAMA_MODEL=ai) if ai else None,
+                creationflags=controls.WORKER_FLAGS,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
             )
@@ -547,7 +548,11 @@ class Window(wx.Frame):
             ) as f:
                 f.write("\n".join(items))
             try:
-                check = subprocess.run([engine, "--check", f.name], capture_output=True)
+                check = subprocess.run(
+                    [engine, "--check", f.name],
+                    capture_output=True,
+                    creationflags=controls.WORKER_FLAGS,
+                )
                 if check.returncode:
                     wx.MessageBox(
                         self.failure(

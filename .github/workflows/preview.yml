@@ -35,33 +35,29 @@ jobs:
           gh api "repos/$GH_REPO/contents/Cargo.toml?ref=$sha" --jq .content | base64 -d > Cargo.toml
           python -c 'import os,tomllib; assert "v"+tomllib.load(open("Cargo.toml","rb"))["package"]["version"] == os.environ["TAG"]'
           gh api "repos/$GH_REPO/contents/RELEASE.md?ref=$sha" --jq .content | base64 -d > notes.md
-          sed -i "s|--source-ref refs/tags/$TAG|--signer-workflow $GH_REPO/.github/workflows/preview.yml|" notes.md
+          sed -i "s|--source-ref refs/tags/\$TAG|--signer-workflow $GH_REPO/.github/workflows/preview.yml|" notes.md
           printf '\n[Original build](https://github.com/%s/actions/runs/%s) at commit `%s`. Attestations identify the preview publishing workflow on main.\n' "$GH_REPO" "$RUN_ID" "$sha" >> notes.md
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: source
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run }}
-          path: archives
+          path: downloads
           pattern: TinyWhis-*
           merge-multiple: true
-      - name: Verify desktop archives and Android APK
-        run: |
-          set -euo pipefail
-          for os in macOS Windows Linux; do
-            file="TinyWhis-$os.zip"
-            mv "archives/$file" .
-            unzip -tq "$file"
-          done
-          mv archives/TinyWhis-Android-arm64.apk .
-          unzip -tq TinyWhis-Android-arm64.apk
-          sha256sum TinyWhis-*.zip TinyWhis-Android-arm64.apk > SHA256SUMS
+          skip-decompress: true
+      - name: Verify the four direct downloads and compute checksums
+        working-directory: downloads
+        run: bash ../source/scripts/release-files.sh
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:
-          subject-path: |
-            TinyWhis-*.zip
-            TinyWhis-Android-arm64.apk
+          subject-path: downloads/TinyWhis-*
       - name: Publish preview
+        working-directory: downloads
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$BUILD_SHA"
-          gh release create "$TAG" --verify-tag --prerelease --title "TinyWhis $TAG" --notes-file notes.md TinyWhis-*.zip TinyWhis-Android-arm64.apk SHA256SUMS
+          gh release create "$TAG" --verify-tag --prerelease --title "TinyWhis $TAG" --notes-file ../notes.md TinyWhis-* SHA256SUMS

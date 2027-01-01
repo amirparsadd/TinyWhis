@@ -28,12 +28,15 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
           gh release download "$TAG"
-          for os in macOS Windows Linux; do
-            gh attestation verify "TinyWhis-$os.zip" --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
+          files=(TinyWhis-macOS.dmg TinyWhis-Windows.exe TinyWhis-Linux.deb TinyWhis-Android-arm64.apk)
+          for file in "${files[@]}"; do
+            gh attestation verify "$file" --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
           done
-          gh attestation verify TinyWhis-Android-arm64.apk --repo "$GH_REPO" --source-ref "refs/tags/$TAG" --signer-workflow "$GH_REPO/.github/workflows/ci.yml"
-          shasum -a 256 -c SHA256SUMS
-          ditto -x -k TinyWhis-macOS.zip unpacked
-          xcrun stapler validate unpacked/TinyWhis.app
-          spctl --assess --type execute unpacked/TinyWhis.app
+          shasum -a 256 "${files[@]}" | diff - SHA256SUMS
+          xcrun stapler validate TinyWhis-macOS.dmg
+          hdiutil verify TinyWhis-macOS.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/mounted" TinyWhis-macOS.dmg
+          trap 'hdiutil detach "$PWD/mounted"' EXIT
+          xcrun stapler validate mounted/TinyWhis.app
+          spctl --assess --type execute mounted/TinyWhis.app
           gh release edit "$TAG" --prerelease=false --latest

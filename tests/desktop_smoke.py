@@ -1,4 +1,4 @@
-"""Run inside the extracted ZIP on a disposable desktop with synthetic input."""
+"""Run from the installed application directory on a disposable desktop with synthetic input."""
 
 import sys
 import time

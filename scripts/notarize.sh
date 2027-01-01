@@ -22,3 +22,11 @@ xcrun notarytool submit "$dir/app.zip" --key "$dir/AuthKey.p8" --key-id "$NOTARY
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute "$app"
+
+# Ship a signed, stapled disk image with a separately stapled app inside.
+bash scripts/dmg.sh
+image=build/TinyWhis-macOS.dmg
+codesign --force --timestamp --sign "$DEVELOPER_ID" "$image"
+xcrun notarytool submit "$image" --key "$dir/AuthKey.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
+xcrun stapler staple "$image"
+xcrun stapler validate "$image"

@@ -8,6 +8,7 @@ from threading import Thread
 import sounddevice as sd
 import wx
 
+WORKER_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 ROOT = Path(__file__).resolve().parents[1]
 PACKS = json.loads((ROOT / "src/packs.json").read_text())
 KEYS = [f"F{i}" for i in range(1, 21)]
@@ -148,6 +149,7 @@ class AudioSettings(wx.Dialog):
                 subprocess.run(
                     [self.engine, "--verify-pack", self.folder, file],
                     capture_output=True,
+                    creationflags=WORKER_FLAGS,
                 ).returncode
                 == 0
             )
@@ -188,6 +190,7 @@ class AudioSettings(wx.Dialog):
             [self.engine, "--download", self.models, self.folder, code],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
+            creationflags=WORKER_FLAGS,
         )
         self.job = job
         self.language.Disable()
